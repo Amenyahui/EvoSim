@@ -37,7 +37,7 @@ python -m evo_sim.models.plant_insect.analysis.summarize_qtl_run --input <batch>
 | q / reference_q / q_unlimited | 足量食物、无竞争时的化学存活测定，不再是min(I/D)或需求乘子 |
 | plants.R、X、resource_after_feeding | 取食前资源、实际消费、取食后资源 |
 | defoliation | X/R，R=0时0；不再是1-post/K |
-| tolerance_Z、recovery_rate | 遗传耐受坐标及基础恢复率+Z系数*Z |
+| tolerance_Z、recovery_rate | 遗传耐受坐标及基础恢复率+Z系数*Z*实际损伤比例 |
 | resource_after_recovery / resource_next | 幸存旧株恢复后资源，死亡株为NA |
 | W_plant、parents.F_i | 基于恢复后资源的植物繁殖代理/母源乘子 |
 
@@ -70,6 +70,122 @@ plant_post_resource_deficit_mean；它不再等于实际defoliation。
 A–E绘图入口仍针对P1/P2及mutation_off/qtl_mutating对照；B图改用独立PSM/VOC轴、
 加入接触坐标，不能把第三植物轴Z画成VOC。F–H谱系分析与--sensitivity入口保留。
 新protocol不支持直接读取0.1.11历史输出。
+
+## 双向自然选择机制核验（2026-11-13）
+
+科学基线为 `a89dcb87f8670df249725848f3c7fde047eedb03`。后续提交 `6936ec5`
+已修正卵量元数据，`c7569a0` 已增加遗传变化分解；本次复用并核验它们。
+核心生态方程、SLiM、QTL架构、输入表及参数配置与基线相同。
+这是机制测试与分析验收，不是正式长期实验，也不以共存或专化作为通过条件。
+
+### 对照方法与断言
+
+[基线反事实测试](../tests/scientific/test_baseline_counterfactuals.py)使用输入CSV中已有的
+等位基因；每次只替换一位母本的一个QTL的两个同源拷贝，其余亲本、非目标坐标与环境
+固定。默认突变开关、突变率、等位基因效应、成本、恢复率和基础繁殖系数λ均未调整。
+具体配置为已有的 `configs/current_base.yaml`（λP=2、λegg=4、突变启用），
+不是默认十类植物实验；本次只在该配置下构造最小个体对照。
+同大小的遗传见证配对使用相同双亲角色、SLiM种子和子代数，验证目标坐标差异传递，
+同时验证非目标子代坐标相同。母本目标差异为0.05，对共同低值父本的子代差异为0.025。
+突变保持启用，突变前与突变后的频率分开记录。
+
+种群规模缩至3个亲本，固定一个共同父本与一个背景母本。
+植物提案在相邻空斑块建立，使用原有有限微位点，不关闭建立约束。
+受控Poisson抽样使用解析逆CDF，均值仍为配置中的λ乘以实际繁殖乘子。
+为检查路径可达性，共同事件阈值取在两个预测概率之间；这种分离阈值会突出条件效应，
+不是随机重复样本，不能据此估计典型效应大小或自然选择强度。
+寄主选择和幼虫存活分别用共同的事件阈值，避免搜索长度改变造成随机流错位。
+嗅觉子检查固定接触成功，G子检查以已经接触为条件；第一步嗅觉接近概率
+不能当作包含拒绝和重试的最终产卵概率。
+表中的实际贡献均指目标母本的二倍体个体当量：母源子代数/2；共同父本另行计数。
+
+以下数值来自[逐项预测、实际结果与断言JSON](../codex/validation/v0.1.12/bidirectional_selection_a89dcb8/counterfactuals.json)。
+状态“通过”表示预测、边界、贡献与遗传传递断言通过，不表示生物学经验验证。
+
+| 反事实 | 理论预测 | 实际结果（低→高目标坐标） | 核心断言与状态 | 实现证据 |
+| --- | --- | --- | --- | --- |
+| PSM1：0.30→0.35 | 固定损伤时成本增加；负G使接受率降低；剂量增加可提高残余毒性 | 接受率0.480011→0.478763；幼虫存活0.921801→0.879369；植物W 0.622651→0.618113；建立贡献0.5→0 | 仅PSM1改变；剂量与残余负荷增大；母源贡献减少。通过 | [成本](../evo_sim/models/plant_insect/biology/plants/defense.py)、[接触](../evo_sim/models/plant_insect/biology/insects/host_selection.py)、[摄入后处理](../evo_sim/models/plant_insect/biology/insects/feeding.py) |
+| VOC1：0.45→0.50 | 当前感觉背景下接近概率提高；取食重分配与VOC成本共同改变植物贡献 | 接近目标概率0.425305→0.429348；同一阈值将卵从其他植株转到目标；植物W 0.848925→0.467165；建立贡献0.5→0 | PSM、Z固定；同一随机事件改变寄主和损伤；实际贡献改变。通过 | [气味得分](../evo_sim/models/plant_insect/biology/traits.py)、[选择](../evo_sim/models/plant_insect/biology/insects/sensory.py)、[植物繁殖](../evo_sim/models/plant_insect/simulation/stages/plant_dynamics.py) |
+| Z：0.45→0.50 | 无损伤不增加恢复；相同正损伤提高恢复但不改变死亡率 | 无损伤、R=0.25时均恢复至0.625；R=1、X=0.5时恢复0.786101→0.789776；植物W 0.622651→0.625562；建立贡献0→0.5 | 无损伤响应为0；恢复符合解析方程；相同损伤的死亡概率相等。通过 | [损伤与恢复](../evo_sim/models/plant_insect/biology/plants/demography.py)、[恢复后繁殖](../evo_sim/models/plant_insect/simulation/stages/plant_dynamics.py) |
+| I，经met_E1：0.337483→0.387483 | 子代I提高，固定摄入下残余毒性降低；母虫另有表达成本 | 子代I第一轴0.316390→0.339060；存活0.250316→0.256060；出生贡献均0.5，招募贡献0→0.5；母虫F 0.812833→0.806583 | 需求、剂量和本轮损伤不变；零PSM时两者存活均1；出生与招募分开。通过 | [I映射](../evo_sim/models/plant_insect/biology/traits.py)、[化学存活](../evo_sim/models/plant_insect/biology/insects/feeding.py)、[招募](../evo_sim/models/plant_insect/simulation/stages/recruitment.py) |
+| 嗅觉：表达0.75→0.80；调谐0.05→0.10 | 两者均可改变寄主分配，但仅表达改变繁殖成本；方向取决于环境 | 表达使目标接近率0.668166→0.677285，招募贡献0→0.5；调谐使该概率0.668166→0.666337，招募贡献0.5→0；调谐的F不变 | PSM、G、I固定；共同选择/存活阈值；VOC=0时嗅觉行为差异消失。通过 | [感觉映射与成本](../evo_sim/models/plant_insect/biology/traits.py)、[嗅觉概率](../evo_sim/models/plant_insect/biology/insects/sensory.py) |
+| G1_raw：0.45→0.50 | 对当前正PSM1，接触接受率增加；不改变表达成本或幼虫取食 | 接受率0.480011→0.487503；固定接触阈值使成功产卵0→1，出生贡献0→0.5；PSM1=0时接受率相同 | 嗅觉、I和成本固定；只在雌虫接触阶段产生直接行为作用。通过 | [接触接受](../evo_sim/models/plant_insect/biology/insects/host_selection.py)、[雌虫逐卵选择](../evo_sim/models/plant_insect/simulation/stages/oviposition.py) |
+
+上述已建立的后代均实际调用SLiM生成；逐项JSON保留目标等位基因ID、母本与子代坐标、
+突变前配子频率、出生/招募贡献以及留存旧株加入后的下一轮频率。
+反事实本身改变了起始目标基因型，因此不能把两分支的终点频率差直接当作选择响应；
+选择归因必须使用各自起点和下述分解。
+
+### 双向梯度与跨轮反馈
+
+额外的最小2×2检查区分“影响对方平均存活”与“改变对方相对适合度”。
+PSM1由0.30升至0.35时，高I/低I的幼虫相对存活从1.000034变为1.043059。
+反向检查中，G1_raw由0.45升至0.50，使高PSM植物/低PSM植物的期望阶段W比值
+从0.993182变为0.992711；它移除了高PSM带来的部分接触回避收益。
+相对优势可改变而不反转方向，不能要求所有条件产生相反的选择。
+两项断言通过；它们支持双向、依赖环境的阶段选择梯度，尚不是长期共同适应证据。
+
+I的当轮取食需求与植物损伤不受I改变。受控的下一轮检查固定潜在性别
+（目标子代为雌虫、背景子代为雄虫）与产卵分位数，并以相同寄主接受条件隔离数量通道：
+招募差异使下一轮潜在卵0→3、消费0→1，植物存活概率0.99→0.861845。
+这是延迟数量反馈的可达性检查，不是新的多代正式模拟，也不是种群平均效应估计。
+
+### Z在低初始资源下的超补偿
+
+设K=1、R=X=ε，则H=1、取食后资源为0。
+受害株恢复为 `1-exp(-r0-rZ*Z)`，无食害对照恢复为 `1-(1-ε)*exp(-r0)`。
+两者之差为：
+
+`exp(-r0)*(1-exp(-rZ*Z)) - ε*exp(-r0)`。
+
+ε趋近0时，该差趋于正的常数，而非0。原因有两个：相对损伤X/R保持1；
+提高的恢复率作用于整个容量缺口K-post，而非仅作用于本轮绝对损失X。
+
+使用现有Z等位基因的高值0.50、ε=1e-6，实际受害恢复0.6464466094，
+无食害恢复0.5000005，超额恢复0.1464461094，约为取食量的146446倍。
+阶段W也由无食害0.4244629245变为受害0.4777448192，尽管食害死亡风险更高。
+ε=1e-3、1e-6、1e-9及Z=0.45、0.50六个边界检查全部通过，恢复量均未超过K。
+这里的W仍是阶段代理，不能代替包含配偶、父本贡献和建立竞争的完整适合度。
+
+这属于现有方程允许的显著条件性超补偿，不是浮点算错。
+其合理性需要理论或文献支持；本阶段保留方程与数值，不通过调参消除。
+
+### 遗传变化归因与元数据
+
+现有QTL汇总命令增加的 `allele_change_decomposition.csv` 从实际记录计算：
+
+`p_parent → p_parent_weighted → p_gamete → p_birth → p_recruit`。
+
+其中，`p_gamete`使用突变前继承ID；`p_birth`使用实际出生基因型；
+`p_recruit`只包括存活子代。植物Birth已是成功建立新株，未建立提案不计入遗传贡献。
+来源标签内的分析另外分开父本来源混合与来源内亲代重加权；总体分析不把内部混合
+当作全类群频率变化。植物全体下一轮频率同时包括旧株留存：
+
+`p_next=(N_retained*p_retained+N_recruit*p_recruit)/N_next`。
+
+前五个变化分量按 `N_recruit/N_next` 加权，留存分量按 `N_retained/N_next` 加权；
+六个分量相加严格对应 `p_next-p_parent`。灭绝后的变化为NA，不补成0。
+实际亲代重加权仍包含Poisson波动、配偶与建立抽签，不能直接称为自然选择。
+
+[a89dcb8既有记录的只读重建结果](../codex/validation/v0.1.12/bidirectional_selection_a89dcb8/attribution_verification.json)
+通过8次独立审计、24次历史转移，生成2970条分解记录，最大闭合误差
+1.01e-16。原始记录和元数据哈希不变，没有重跑正式生态实验。
+[分量实例](../codex/validation/v0.1.12/bidirectional_selection_a89dcb8/attribution_examples.json)
+包含来源混合、亲代重加权、突变前抽样、突变、存活和旧株留存的非零实例。
+
+旧元数据 `λegg*F_m(I_m)` 已由 `6936ec5` 修正；本次新建零轮初始化结果再次核对，
+繁殖乘子明确为 `max(0,1-insect_cost*sum(met_E)-sensory_cost*sum(sense_E))`。
+原有生态计算本就使用此式，错误在旧说明文字，不是重复扣除解毒成本的实现错误。
+
+本轮确认的代码说明错误已修复；Z超补偿属于待论证的机制边界；高斯功能映射、
+线性成本、logistic接触、完全中和处理部分、独立抗营养危害、性别限制的繁殖成本
+仍为未经校准的理论假设。不能用这些断言通过替代经验验证。
+
+本次实际执行的完整 `python -m tests` 为
+[139组通过](../codex/validation/v0.1.12/bidirectional_selection_a89dcb8/tests_complete.log)，
+包含新增六类检查、Z边界与双向梯度共8组。
+Ruff检查及119个Python文件的格式检查通过。完整测试中的短程运行属于既有实现验收，
+本阶段未开展正式长期实验。
 
 ## 本版验证
 
