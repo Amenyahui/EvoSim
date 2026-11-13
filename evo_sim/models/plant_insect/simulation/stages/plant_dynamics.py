@@ -96,7 +96,7 @@ def update_plants(
         S=S,
         recovered=recovered,
         recovery_rate=leaf_recovery_rate(
-            plants.chemical_traits[:, 2], defoliation, c.plant_demography
+            plants.chemical_traits[:, 2], larvae.e["X"] / larvae.maximum, c.plant_demography
         ),
         pcounts=pcounts,
         pcandidates=pcandidates,

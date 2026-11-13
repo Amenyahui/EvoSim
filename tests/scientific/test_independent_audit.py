@@ -32,6 +32,24 @@ def test_audit_accepts_original_slim_source_key():
         assert audit_run(path)["genetic_audit"]
 
 
+def test_audit_requires_declared_capacity_scaled_recovery_rule():
+    result = simulate(config(generations=0))
+    with TemporaryDirectory() as temporary:
+        path = Path(temporary) / "run"
+        save_result(result, path)
+        assert result["metadata"]["plant_recovery_rule"] == "capacity_scaled_damage_v1"
+        assert audit_run(path)["genetic_audit"]
+        original = json.loads((path / "metadata.json").read_text())
+        for rule in (None, "stock_relative_damage_v1"):
+            meta = original.copy()
+            if rule is None:
+                meta.pop("plant_recovery_rule")
+            else:
+                meta["plant_recovery_rule"] = rule
+            write_json(path / "metadata.json", meta)
+            raises(lambda: audit_run(path), ValueError)
+
+
 def test_v016_column_checks_preserve_mixed_values_and_key_validation():
     frame = pd.DataFrame(
         dict(id=[2, 1], value=[0.5, np.nan], flag=["False", "True"], label=["b", "a"])

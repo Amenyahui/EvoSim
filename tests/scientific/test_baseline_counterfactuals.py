@@ -559,9 +559,10 @@ def test_catalog_g_counterfactual():
     )
 
 
-def test_catalog_z_near_zero_stock_overcompensation():
+def test_catalog_z_capacity_trigger_has_zero_small_consumption_limit():
     pair = catalog_pair("plant", 2)
     rows = []
+    previous_gain = None
     for epsilon in (1e-3, 1e-6, 1e-9):
         damaged = plant_stage(pair, [[epsilon, 0, 0]] * 2, [epsilon, 1, 1])
         clean = plant_stage(pair, [[0, 0, 0]] * 2, [epsilon, 1, 1])
@@ -570,11 +571,25 @@ def test_catalog_z_near_zero_stock_overcompensation():
             np.testing.assert_allclose(data["h"][0], 1)
             expected = 1 - np.exp(
                 -pair["c"].plant_demography["resource_recovery_rate"]
-                - pair["c"].plant_demography["tolerance_recovery_rate"] * z
+                - pair["c"].plant_demography["tolerance_recovery_rate"] * z * epsilon
             )
             np.testing.assert_allclose(data["recovery"][0], expected)
-            excess = data["recovery"][0] - control["recovery"][0]
-            assert excess > epsilon and data["recovery"][0] <= 1
+            baseline = 1 - np.exp(-pair["c"].plant_demography["resource_recovery_rate"])
+            gain = data["recovery"][0] - baseline
+            bound = (
+                np.exp(-pair["c"].plant_demography["resource_recovery_rate"])
+                * pair["c"].plant_demography["tolerance_recovery_rate"]
+                * z
+                * epsilon
+            )
+            assert 0 < gain <= bound + 1e-16 and data["recovery"][0] <= 1
+            np.testing.assert_allclose(
+                data["survival"][0],
+                np.exp(
+                    -pair["c"].plant_demography["background_mortality_rate"]
+                    - pair["c"].plant_demography["defoliation_mortality_rate"]
+                ),
+            )
             rows.append(
                 dict(
                     Z=float(z),
@@ -583,23 +598,29 @@ def test_catalog_z_near_zero_stock_overcompensation():
                     H=1,
                     damaged_recovery=float(data["recovery"][0]),
                     undamaged_recovery=float(control["recovery"][0]),
-                    excess=float(excess),
-                    excess_per_consumed=float(excess / epsilon),
+                    Z_gain=float(gain),
+                    Z_gain_bound=float(bound),
+                    consumed_capacity_fraction=epsilon,
                     damaged_W=float(data["W"][0]),
                     undamaged_W=float(control["W"][0]),
                 )
             )
+        gains = np.array([r["Z_gain"] for r in rows[-2:]])
+        if previous_gain is not None:
+            assert (gains < previous_gain / 100).all()
+        previous_gain = gains
     return dict(
-        prediction="As R=X tends to zero, H stays 1 and compensation acts on nearly the entire K-resource deficit; excess recovery approaches a nonzero limit.",
+        prediction="At fixed K=1, as R=X tends to zero, mortality H stays 1 but the capacity-scaled trigger and extra Z recovery both tend to zero.",
         actual=rows,
         inheritance=inheritance_witness(pair),
         assertions=[
             "actual absolute loss tends to zero",
             "relative damage stays 1",
-            "excess recovery is much larger than loss",
+            "Z recovery gain tends to zero and obeys its linear-in-X bound",
+            "relative damage mortality remains unchanged",
             "resource never exceeds K",
         ],
-        effects="mathematical conditional overcompensation, not a code arithmetic error; no coefficient changed",
+        effects="corrected small-consumption limit; no added cap on compensation; all coefficients unchanged",
         passed=True,
     )
 

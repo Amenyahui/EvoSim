@@ -37,7 +37,7 @@ python -m evo_sim.models.plant_insect.analysis.summarize_qtl_run --input <batch>
 | q / reference_q / q_unlimited | 足量食物、无竞争时的化学存活测定，不再是min(I/D)或需求乘子 |
 | plants.R、X、resource_after_feeding | 取食前资源、实际消费、取食后资源 |
 | defoliation | X/R，R=0时0；不再是1-post/K |
-| tolerance_Z、recovery_rate | 遗传耐受坐标及基础恢复率+Z系数*Z*实际损伤比例 |
+| tolerance_Z、recovery_rate | 遗传耐受坐标及基础恢复率+Z系数*Z*(X/资源容量K) |
 | resource_after_recovery / resource_next | 幸存旧株恢复后资源，死亡株为NA |
 | W_plant、parents.F_i | 基于恢复后资源的植物繁殖代理/母源乘子 |
 
@@ -71,7 +71,52 @@ A–E绘图入口仍针对P1/P2及mutation_off/qtl_mutating对照；B图改用�
 加入接触坐标，不能把第三植物轴Z画成VOC。F–H谱系分析与--sensitivity入口保留。
 新protocol不支持直接读取0.1.11历史输出。
 
-## 双向自然选择机制核验（2026-11-13）
+## 容量尺度补偿诱导项修正（2026-11-13）
+
+用户授权在 `934eb07` 基础上将恢复率改为 `r=r0+rZ*Z*(X/K)`。
+死亡风险仍使用 `H=X/R`（R=0时H=0），恢复后资源仍为
+`K-(K-post)*exp(-r)`；恢复后的资源继续支持植物繁殖。
+不增加科学参数、不改变任何参数原值，不更改其他生态方程或SLiM。
+推导及预期后果见[设计说明](ecology_v0.1.12_design.md#容量尺度诱导项的授权边界修正2026-11-13)。
+
+固定K时，Z额外恢复量满足 `0<=ΔZ<=exp(-r0)*rZ*Z*X`，小消费极限趋近0。
+死亡率依旧能对“库存很低、相对损伤很高”的情况作出响应。
+不额外添加“不得超过无食害对照”之类的恢复量截断；大损伤按原指数恢复式计算。
+
+元数据 `plant_recovery_rule=capacity_scaled_damage_v1` 标记本次规则。
+新审计器要求该标记，避免把相同软件版本下的旧方程记录按新方程重新解释。
+这只是记录协议标识，不是新参数。修正前完整源码、输入及校验位于
+`codex/history/before_capacity_scaled_tolerance_934eb07/`。
+
+定点测试覆盖无食害、同X/K但不同X/R、同损伤不同Z、小消费极限和大损伤的指数响应。
+在K=1、R=X且Z=0.5时，Z相对Z=0（相同post）的额外恢复实测为：
+
+| X/K | 额外恢复ΔZ | 死亡所用X/R |
+| --- | --- | --- |
+| 1e-3 | 1.7325677e-4 | 1 |
+| 1e-6 | 1.7328677e-7 | 1 |
+| 1e-9 | 1.7328672e-10 | 1 |
+
+额外恢复收敛至0，但上述各点仍承受相同的相对食害死亡危险率。
+R=0.8、X=0.6、K=1时，Z=0与Z=1分别恢复至0.6和0.7360984，死亡概率均为
+0.892238；这验证补偿与损伤死亡分开计算。当前系数下这个例子没有超补偿，
+代码也没有加上相对无食害对照的硬上限来排除其他条件下的超补偿。
+
+[短程实现核验](../codex/validation/v0.1.12/capacity_scaled_tolerance_934eb07/verification.json)
+以原有基线、关闭突变、无虫、全接触拒绝四情景各2重复、3轮运行，8次均完成，
+独立审计24次转移通过。486条植物事件中44条发生取食，逐条重建恢复率X/K及
+死亡率X/R，资源超用与相对收支误差均为0。原样重复的第二批8次运行也通过审计，
+全部原始输出哈希相同。[边界结果](../codex/validation/v0.1.12/capacity_scaled_tolerance_934eb07/boundary_results.json)
+保留原始数值；没有以种群存续或特定方向为验收标准。
+
+完整 `python -m tests` 已执行，[142组通过](../codex/validation/v0.1.12/capacity_scaled_tolerance_934eb07/tests_complete.log)。
+Ruff检查及119个Python文件的格式检查通过；[验收断言与源码定位](../codex/validation/v0.1.12/capacity_scaled_tolerance_934eb07/acceptance_checks.json)
+覆盖各项数学边界。全部数值参数核对与修正前一致，下方历史核验数值未改写。
+
+## 历史a89dcb8双向自然选择机制核验（2026-11-13）
+
+本节保留 `934eb07` 时恢复诱导量X/R下的实际结果；当前X/K规则须使用上节说明，
+不能将本节的超补偿数值视为新规则运行结果。旧审计使用上述冻结源码。
 
 科学基线为 `a89dcb87f8670df249725848f3c7fde047eedb03`。后续提交 `6936ec5`
 已修正卵量元数据，`c7569a0` 已增加遗传变化分解；本次复用并核验它们。

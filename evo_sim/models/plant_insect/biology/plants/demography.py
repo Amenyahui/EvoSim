@@ -3,23 +3,24 @@
 import numpy as np
 
 
-def leaf_recovery_rate(tolerance, defoliation, spec):
+def leaf_recovery_rate(tolerance, consumption_fraction, spec):
     """Base recovery plus damage-dependent compensation, per insect generation.
 
-    Z and actual feeding damage H are aligned dimensionless coordinates in [0,1].
-    The theoretical rate r0 + rZ*Z*H responds only to current-round damage;
+    Z and consumed resource / capacity (X/K) are aligned dimensionless values in [0,1].
+    The theoretical rate r0 + rZ*Z*(X/K) responds only to current-round consumption;
     it does not represent constitutive growth or persistent induced recovery.
+    Mortality uses a separate fraction X/R, not this capacity-scaled trigger.
     """
-    z, h = np.asarray(tolerance, float), np.asarray(defoliation, float)
+    z, damage = np.asarray(tolerance, float), np.asarray(consumption_fraction, float)
     if (
-        z.shape != h.shape
+        z.shape != damage.shape
         or not np.isfinite(z).all()
-        or not np.isfinite(h).all()
+        or not np.isfinite(damage).all()
         or ((z < 0) | (z > 1)).any()
-        or ((h < 0) | (h > 1)).any()
+        or ((damage < 0) | (damage > 1)).any()
     ):
-        raise ValueError("aligned tolerance and defoliation in [0,1] required")
-    return spec["resource_recovery_rate"] + spec["tolerance_recovery_rate"] * z * h
+        raise ValueError("aligned tolerance and consumed-capacity fraction in [0,1] required")
+    return spec["resource_recovery_rate"] + spec["tolerance_recovery_rate"] * z * damage
 
 
 def plant_resource_update(stock, consumed, capacity, spec, tolerance):
@@ -47,6 +48,6 @@ def plant_resource_update(stock, consumed, capacity, spec, tolerance):
     survival = np.exp(
         -spec["background_mortality_rate"] - spec["defoliation_mortality_rate"] * defoliation
     )
-    rate = leaf_recovery_rate(tolerance, defoliation, spec)
+    rate = leaf_recovery_rate(tolerance, consumed / capacity, spec)
     recovered = capacity - (capacity - post) * np.exp(-rate)
     return post, defoliation, survival, recovered

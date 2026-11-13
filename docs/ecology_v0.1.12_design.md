@@ -6,6 +6,31 @@
 
 ## 当前问题与替代机制
 
+### 容量尺度诱导项的授权边界修正（2026-11-13）
+
+修正前提交 `934eb07` 使用恢复率 `r0+rZ*Z*(X/R)`，R=0时诱导量为0。
+当R=X=ε趋近0时，相对损伤仍为1，Z对整个容量缺口的额外恢复量不趋近0。
+这使很小的绝对食害可以诱发数量级远大于损失的补偿；先前数值核验保留在
+results.md的历史a89dcb8记录，完整源码及输入冻结于
+`codex/history/before_capacity_scaled_tolerance_934eb07/`。
+
+用户本次明确授权只将恢复诱导量改为 `c=X/K`，使用
+`r=r0+rZ*Z*c`；死亡风险仍独立使用 `H=X/R`，R=0时H=0。
+不改变恢复方程、繁殖结构、数值系数或遗传机制。
+
+数学依据：同一取食后资源下，Z相对Z=0的额外恢复为
+`ΔZ=(K-post)*exp(-r0)*(1-exp(-rZ*Z*X/K))`。
+由 `1-exp(-a)<=a`，有 `0<=ΔZ<=exp(-r0)*rZ*Z*X`。
+因此固定K时X/K趋近0，绝对额外恢复趋近0；若比较不同K，需区分绝对资源量与
+归一化增益ΔZ/K。新诱导项不依赖取食前库存R，但恢复总量仍取决于post。
+
+预期影响：无食害不产生Z收益；同X、K下高Z增强恢复；低库存的微小食害不再产生
+有限的额外恢复跃变。死亡概率的相对损伤依赖保持原样。较大损伤时仍按原指数方程
+计算，不另设禁止超补偿的阈值或截断。本式仍是理论闭合，未宣称经验校准。
+
+新记录增加恢复规则元数据标记 `capacity_scaled_damage_v1`；独立审计检查该标记，
+旧规则记录须用冻结源码审计，不能以新规则重新解释。标记不是新增科学参数。
+
 v0.1.11 将三维植物投入固定读为 D=(xN,xS)、V=(eta*xS,xV)，昆虫
 min(I/D) 同时限制需求与食物相关存活。低资源新株被计为受害，繁殖使用恢复前资源。
 新版本取消这些关系，保留空间、配偶、SLiM 原生减数分裂、突变及原子提交。
@@ -35,7 +60,7 @@ exp(-sum(antinutrition_weights*antinutrient))，总存活为三者乘积。
 是移除摄入不足效应的理论对照。没有额外重复的解毒成本。
 
 植物实际取食损伤 h=X/B_before（B_before=0 时 h=0），
-S=exp(-mu0-muD*h)。恢复率 r=resource_recovery_rate+tolerance_recovery_rate*Z，
+S=exp(-mu0-muD*h)。恢复率 r=resource_recovery_rate+tolerance_recovery_rate*Z*(X/K)，
 B_recovered=K-(K-B_post)*exp(-r)。母源乘子为
 max(0,1-cPSM*sum(PSM)-cVOC*sum(VOC))*B_recovered/K。
 恢复只对幸存株实现；潜在恢复量用于幸存后的条件繁殖。不增加耐受固定成本。

@@ -58,7 +58,7 @@ parameters:
     plant_demography:
       kind: theoretical_placeholder
       source: Theoretical mortality, shared establishment capacity and base recovery; compensatory rate
-        is r0+rZ*Z*H with current-round actual damage H=X/R (zero at R=0). Z has no undamaged growth
+        is r0+rZ*Z*(X/K) with capacity-scaled consumption, while mortality uses H=X/R (zero at R=0). Z has no undamaged growth
         effect or cross-round induction memory. Coefficients unchanged and empirically uncalibrated.
   record_observations: true
   spatial:

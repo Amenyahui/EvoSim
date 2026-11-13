@@ -190,9 +190,9 @@ def test_tolerance_recovers_faster_at_equal_damage_without_changing_mortality():
     post, damage, survival, recovery = plant_resource_update([8, 8], [4, 4], [10, 10], spec, [0, 1])
     np.testing.assert_array_equal(post, [4, 4])
     np.testing.assert_array_equal(damage, [0.5, 0.5])
-    rate = leaf_recovery_rate([0, 1], damage, spec)
+    rate = leaf_recovery_rate([0, 1], np.array([4, 4]) / 10, spec)
     np.testing.assert_allclose(
-        rate, spec["resource_recovery_rate"] + spec["tolerance_recovery_rate"] * np.array([0, 0.5])
+        rate, spec["resource_recovery_rate"] + spec["tolerance_recovery_rate"] * np.array([0, 0.4])
     )
     assert survival[0] == survival[1] and recovery[1] > recovery[0]
     assert np.all(post <= recovery) and np.all(recovery <= 10)
@@ -236,6 +236,34 @@ def test_newborn_low_stock_without_feeding_is_not_defoliation():
     _, damage, survival, _ = plant_resource_update([2.5, 0], [0, 0], [10, 10], spec, [0.5, 0.5])
     np.testing.assert_array_equal(damage, [0, 0])
     np.testing.assert_allclose(survival, np.exp(-spec["background_mortality_rate"]))
+
+
+def test_recovery_uses_capacity_fraction_while_mortality_uses_relative_stock_loss():
+    spec = config().plant_demography
+    post, damage, survival, recovered = plant_resource_update(
+        [2, 8], [1, 1], [10, 10], spec, [1, 1]
+    )
+    np.testing.assert_array_equal(damage, [0.5, 0.125])
+    np.testing.assert_allclose(
+        survival,
+        np.exp(-spec["background_mortality_rate"] - spec["defoliation_mortality_rate"] * damage),
+    )
+    assert survival[0] < survival[1]
+    rate = spec["resource_recovery_rate"] + spec["tolerance_recovery_rate"] * 0.1
+    np.testing.assert_allclose(recovered, 10 - (10 - post) * np.exp(-rate))
+    np.testing.assert_allclose(leaf_recovery_rate([1, 1], [0.1, 0.1], spec), rate)
+
+
+def test_large_damage_keeps_unclipped_exponential_compensation():
+    spec = config().plant_demography
+    post, damage, survival, recovered = plant_resource_update(
+        [0.8, 0.8], [0.6, 0.6], [1, 1], spec, [0, 1]
+    )
+    rates = spec["resource_recovery_rate"] + spec["tolerance_recovery_rate"] * np.array([0, 0.6])
+    np.testing.assert_allclose(recovered, 1 - (1 - post) * np.exp(-rates))
+    assert recovered[1] > recovered[0] > post[0]
+    assert survival[0] == survival[1]
+    np.testing.assert_allclose(damage, [0.75, 0.75])
 
 
 def test_new_axes_native_transmission_recombination_and_mutation():
@@ -318,7 +346,7 @@ def test_new_records_replay_independently_and_reject_rehashed_tampering():
             c.plant_demography["resource_recovery_rate"]
             + c.plant_demography["tolerance_recovery_rate"]
             * row["tolerance_Z"]
-            * row["defoliation"],
+            * (row["X"] / row["resource_capacity"]),
         )
         np.testing.assert_allclose(
             row["W_plant"],

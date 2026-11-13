@@ -75,8 +75,13 @@ B_post=B_before-X，实际 defoliation=X/B_before；B_before=0 时为0。
 植物存活 S_P=exp(-mu0-muD*defoliation)，背景死亡保留。
 低初始资源不是取食损伤，不再以1-B_post/K代替defoliation。
 
-r_p=resource_recovery_rate+tolerance_recovery_rate*Z_p，
-B_recovered=K-(K-B_post)*exp(-r_p)。高Z提高恢复，既不改变PSM，也不直接降低死亡。
+r_p=resource_recovery_rate+tolerance_recovery_rate*Z_p*(X_p/K_p)，
+B_recovered=K-(K-B_post)*exp(-r_p)。恢复使用容量尺度的实际消费X/K，
+死亡风险仍使用取食前库存尺度的X/B_before。无消费时Z没有额外收益；
+同X、K下高Z提高恢复，既不改变PSM，也不直接降低死亡。
+固定K时，Z相对Z=0的额外恢复满足
+0<=ΔZ<=(exp(-resource_recovery_rate)*tolerance_recovery_rate*Z)*X，
+所以X/K趋近0时额外恢复趋近0。不另行限制大损伤下的补偿或超补偿结果。
 资源恢复只在幸存后实现；恢复后资源用于幸存株的条件繁殖均值：
 lambda_P*max(0,1-C_P)*B_recovered/K。
 
@@ -95,6 +100,8 @@ Z线性恢复率、无固定成本、恢复时序和参数值是本项目假设�
 `larvae.csv/events.csv`记录两轴全部化学负荷及三项存活分量；
 `oviposition.csv`记录有序接触植物、接受概率和结果。审计只读取配置和已记录数据，
 独立重建新方程与随机抽样，不调用生产生物计算函数。
+当前恢复规则元数据为 `plant_recovery_rule=capacity_scaled_damage_v1`；
+此前使用Z*X/B_before或无损伤诱导的0.1.12记录须用相应冻结源码审计。
 
 历史列 q 和 reference_q 在新版本表示足量食物、无竞争下的化学存活测定，
 不再是需求乘子。参考 p 是等机会面板中第一次嗅觉接近概率乘接触接受概率，

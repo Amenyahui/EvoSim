@@ -30,6 +30,8 @@ from .lifecycle_checks.resources import resource_shares, vector
 
 def audit_run_lifecycle(path, meta):
     """Audit all births, including dead larvae, separately from adult recruits."""
+    if meta.get("plant_recovery_rule") != "capacity_scaled_damage_v1":
+        raise ValueError("Use frozen source to audit records from a superseded plant recovery rule")
     c, names, tables, states, status = read_records(path, meta)
     if not states:
         assert status == "computational_limit"
@@ -385,10 +387,9 @@ def audit_run_lifecycle(path, meta):
             -spec_plant["background_mortality_rate"]
             - spec_plant["defoliation_mortality_rate"] * defoliation
         )
-        recovery_rate = (
-            spec_plant["resource_recovery_rate"]
-            + spec_plant["tolerance_recovery_rate"] * chemical[:, 2] * defoliation
-        )
+        recovery_rate = spec_plant["resource_recovery_rate"] + spec_plant[
+            "tolerance_recovery_rate"
+        ] * chemical[:, 2] * (X / K)
         replenished = K - (K - post) * np.exp(-recovery_rate)
         pcounts, ppools, psurvived = parents("plant", Sp, fp * replenished / K, np.ones(len(pids)))
         proposal_mothers = np.repeat(np.arange(len(pids)), pcounts)
