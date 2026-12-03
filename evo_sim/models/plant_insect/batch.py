@@ -5,6 +5,8 @@ import hashlib
 import json
 import math
 import re
+import shutil
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -192,6 +194,121 @@ def save_result(result, out):
     )
 
 
+class GenerationSink:
+    """Spool committed rounds and assemble the existing public file format."""
+
+    def __init__(self, out):
+        self.out = Path(out)
+        self.pending = self.out.with_name(self.out.name + ".pending")
+        self.pending.mkdir(parents=True, exist_ok=False)
+        self.chunks = []
+
+    def __call__(self, result, genetic):
+        chunk = self.pending / f"{len(self.chunks):06d}"
+        chunk.mkdir()
+        for name, columns in COLUMNS.items():
+            if (
+                name in ("genetic_loci", "allele_catalog", "mutations")
+                or name == "diagnostics"
+                and name not in result
+            ):
+                continue
+            if name == "gamete_transmissions":
+                rows = genetic.transmissions
+            else:
+                rows = result.get(name, [])
+            table = pd.DataFrame(rows)
+            unknown = set(table.columns) - set(columns.split())
+            if unknown:
+                raise ValueError(f"Undeclared {name} columns: {sorted(unknown)}")
+            atomic_csv(table.reindex(columns=columns.split()), chunk / f"{name}.csv")
+        for state in result["snapshots"]:
+            np.savez_compressed(chunk / f"g{int(state['generation']):06d}.npz", **state)
+        atomic_text(chunk / "committed", "ok")
+        self.chunks.append(chunk)
+        for name in COLUMNS:
+            if name in result and name not in ("genetic_loci", "allele_catalog", "mutations"):
+                result[name].clear()
+        result["snapshots"].clear()
+        genetic.transmissions.clear()
+
+    def finish(self, result):
+        assembled = self.pending / "assembled"
+        assembled.mkdir()
+        (assembled / "snapshots").mkdir()
+        for name, columns in COLUMNS.items():
+            if name == "diagnostics" and name not in result:
+                continue
+            target = assembled / f"{name}.csv"
+            if name in ("genetic_loci", "allele_catalog", "mutations"):
+                atomic_csv(
+                    pd.DataFrame(result.get(name, [])).reindex(columns=columns.split()), target
+                )
+                continue
+            with target.open("wb") as dest:
+                dest.write((",".join(columns.split()) + "\n").encode())
+                for chunk in self.chunks:
+                    with (chunk / target.name).open("rb") as source:
+                        source.readline()
+                        shutil.copyfileobj(source, dest)
+        with (
+            zipfile.ZipFile(
+                assembled / "genotypes.npz", "w", compression=zipfile.ZIP_DEFLATED
+            ) as genotypes,
+            zipfile.ZipFile(
+                assembled / "phenotypes.npz", "w", compression=zipfile.ZIP_DEFLATED
+            ) as phenotypes,
+        ):
+            for chunk in self.chunks:
+                for path in sorted(chunk.glob("g*.npz")):
+                    with np.load(path) as state:
+                        for key in state.files:
+                            archive = None
+                            if key in {
+                                kind + suffix
+                                for kind in ("plant", "insect")
+                                for suffix in ("_genotypes", "_ids", "_species")
+                            }:
+                                archive = genotypes
+                            elif key in (
+                                "D",
+                                "I",
+                                "A",
+                                "plant_voc_independent_trait",
+                                "plant_chemical_traits",
+                                "insect_module_traits",
+                            ):
+                                archive = phenotypes
+                            if archive is not None:
+                                member = zipfile.ZipInfo(f"{path.stem}_{key}.npy")
+                                member.compress_type = zipfile.ZIP_DEFLATED
+                                with archive.open(member, "w", force_zip64=True) as handle:
+                                    np.lib.format.write_array(
+                                        handle, state[key], allow_pickle=False
+                                    )
+                    shutil.copyfile(path, assembled / "snapshots" / path.name)
+        write_json(assembled / "status.json", result["metadata"]["status"])
+        hashes = {}
+        for path in assembled.rglob("*"):
+            if path.is_file():
+                digest = hashlib.sha256()
+                with path.open("rb") as handle:
+                    for block in iter(lambda: handle.read(1024 * 1024), b""):
+                        digest.update(block)
+                hashes[path.relative_to(assembled).as_posix()] = digest.hexdigest()
+        write_json(
+            assembled / "metadata.json",
+            dict(
+                result["metadata"],
+                stage_key_schema="reproduction-round-adult-cohort-1",
+                output_sha256=hashes,
+            ),
+        )
+        assembled.rename(self.out)
+        # Leave the committed chunks in the staging directory until the final publication succeeds.
+        shutil.rmtree(self.pending)
+
+
 def create_output_directory(out=None):
     if out is not None:
         path = Path(out).resolve()
@@ -246,7 +363,9 @@ def run(spec, out=None, *, runtime_config=None):
                     args["seed"] += rep
                     c = Config(**args)
                     c.validate()
-                    result = simulate(c, runtime_config=runtime_config)
+                    folder = out / "data" / case["name"] / f"rep{rep + 1:02d}"
+                    sink = GenerationSink(folder)
+                    result = simulate(c, runtime_config=runtime_config, record_sink=sink)
                 except (ValueError, TypeError, KeyError) as error:
                     result = dict(
                         metadata=dict(
@@ -259,7 +378,10 @@ def run(spec, out=None, *, runtime_config=None):
                         )
                     )
                 folder = out / "data" / case["name"] / f"rep{rep + 1:02d}"
-                save_result(result, folder)
+                if result["metadata"].get("genotype_storage_mode") == "generation_stream_v1":
+                    sink.finish(result)
+                else:
+                    save_result(result, folder)
                 status = dict(
                     case=case["name"],
                     replicate=rep + 1,

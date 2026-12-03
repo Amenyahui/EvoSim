@@ -74,7 +74,7 @@ def get_runner(config_path=None, *, config=None):
     return PlantInsectRunner(config, get_registry())
 
 
-def simulate(c, initial=None, *, runtime_config=None):
+def simulate(c, initial=None, *, runtime_config=None, record_sink=None):
     """Convenience API; every generation executes the configured substeps."""
     config = (
         deepcopy(runtime_config)
@@ -86,5 +86,20 @@ def simulate(c, initial=None, *, runtime_config=None):
     config["simulation_metadata"]["num_steps_per_episode"] = c.generations
     runner = get_runner(config=config)
     runner.init(initial)
-    runner.step()
+    if record_sink is None:
+        runner.step()
+    else:
+        runtime = runner.state["environment"]["runtime"]
+        total_values = 0
+        while not runner.state["terminated"]:
+            runner.step(1)
+            total_values += runtime.stored_genotype_values
+            record_sink(runtime.result, runtime.genetic)
+            runtime.stored_genotype_values = 0
+        if "metadata" in runtime.result:
+            runtime.result["metadata"]["stored_genotype_values"] = total_values
+            runtime.result["metadata"]["genotype_storage_semantics"] = (
+                "cumulative disk records; safety limit applies to one transition buffer"
+            )
+            runtime.result["metadata"]["genotype_storage_mode"] = "generation_stream_v1"
     return runner.result

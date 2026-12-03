@@ -62,7 +62,19 @@ def audit_run_lifecycle(path, meta):
     )
     if "stored_genotype_values" in meta:
         assert retained_values == meta["stored_genotype_values"]
-        assert retained_values <= spec["max_genotype_values_safety"]
+        if meta.get("genotype_storage_mode") == "generation_stream_v1":
+            snapshot_sizes = [
+                sum(s[k + "_genotypes"].size for k in ("plant", "insect")) for s in states
+            ]
+            birth_sizes = tx.groupby("generation").size().to_dict()
+            for t, size in enumerate(snapshot_sizes):
+                next_size = snapshot_sizes[t + 1] if t + 1 < len(states) else 0
+                assert (
+                    size + next_size + birth_sizes.get(t + 1, 0)
+                    <= spec["max_genotype_values_safety"]
+                )
+        else:
+            assert retained_values <= spec["max_genotype_values_safety"]
     unique_keys(
         tx, ("generation", "kind", "offspring_id", "role", "copy", "locus_id"), "transmissions"
     )

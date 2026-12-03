@@ -29,6 +29,57 @@ def test_versioned_output_directory():
             raise AssertionError("explicit output overwrote an existing directory")
 
 
+def test_streamed_generation_records_match_in_memory():
+    import json
+
+    import numpy as np
+    import pandas as pd
+
+    from evo_sim.models.plant_insect import simulate
+    from evo_sim.models.plant_insect.batch import GenerationSink, save_result
+    from tests.support import config
+
+    c = config(generations=3, plant_sizes=[4, 4])
+    original = simulate(c)
+    assert original["metadata"]["status"]["status"] == "completed"
+    snapshots = original["snapshots"]
+    birth_sizes = {}
+    for row in original["gamete_transmissions"]:
+        t = row["generation"]
+        birth_sizes[t] = birth_sizes.get(t, 0) + 1
+    sizes = [sum(s[k + "_genotypes"].size for k in ("plant", "insect")) for s in snapshots]
+    budget = max(
+        a + b + birth_sizes.get(t + 1, 0) for t, (a, b) in enumerate(zip(sizes, sizes[1:]))
+    )
+    assert budget < original["metadata"]["stored_genotype_values"]
+    c.genetics["max_genotype_values_safety"] = budget
+    with TemporaryDirectory() as tmp:
+        ref, streamed = Path(tmp) / "reference", Path(tmp) / "streamed"
+        save_result(original, ref)
+        sink = GenerationSink(streamed)
+        result = simulate(c, record_sink=sink)
+        sink.finish(result)
+        assert result["metadata"]["status"] == original["metadata"]["status"]
+        assert (
+            result["metadata"]["stored_genotype_values"]
+            == original["metadata"]["stored_genotype_values"]
+        )
+        for p in ref.rglob("*.npz"):
+            with np.load(p) as a, np.load(streamed / p.relative_to(ref)) as b:
+                assert set(a.files) == set(b.files)
+                for key in a.files:
+                    np.testing.assert_array_equal(a[key], b[key])
+        for p in ref.glob("*.csv"):
+            pd.testing.assert_frame_equal(
+                pd.read_csv(p), pd.read_csv(streamed / p.name), check_dtype=False, check_exact=True
+            )
+        meta = json.loads((streamed / "metadata.json").read_text())
+        assert meta["genotype_storage_mode"] == "generation_stream_v1"
+        from evo_sim.models.plant_insect.audit.lifecycle import audit_run_lifecycle
+
+        assert audit_run_lifecycle(streamed, meta)["transitions"] == 3
+
+
 def test_layout():
     from evo_sim.models.plant_insect import get_runner
 
