@@ -18,14 +18,14 @@ parameters:
         description: Ten illustrative chemical centers with two segregating alleles per plant locus;
           the P1 and insect founder distributions retain the baseline reference. Plant labels track maternal initial chemical types, not reproductive isolation or calibrated species.
   plant_demography:
-    microsites_per_cell: 3
+    microsites_per_cell: 10
   parameter_provenance:
     resources:
       kind: theoretical_placeholder
       source: Dimensionless K=10 and demand=1 are theoretical references, not measured values.
 batch:
   purpose: Thirty-round development mechanism check of ten initial chemical types.
-    Each type starts with 20 plants; 200 insects and 300 shared establishment sites.
+    Each type starts with 20 plants; 200 insects and 1000 shared establishment sites.
     Plants retain biparental QTL inheritance and recombination with global random donors.
     Mutation is disabled in this mechanism control; use current_base for mutation-enabled runs.
     The no-insects case is a matched control; this is not a speciation experiment.
