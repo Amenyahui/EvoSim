@@ -66,7 +66,7 @@ def validate(c, K):
     if not isinstance(g, dict) or set(g) != required:
         raise ValueError("genetics requires the complete inline qtl schema; unknown keys rejected")
     if (
-        c.model_version != "0.1.12"
+        c.model_version != "0.1.13"
         or c.mapping != "independent_psm_voc"
         or g["mode"] != "sexual_qtl"
         or g["schema_version"] != "slim-qtl-6"

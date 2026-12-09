@@ -1,8 +1,8 @@
 # 输出、审计与绘图
 
-当前协议为模型0.1.12 / slim-qtl-6 / expression-tuning-contact-3 / dose-tolerance-lifecycle-2。
+当前协议为模型0.1.13 / slim-qtl-6 / expression-tuning-contact-3 / nonoverlapping-dose-tolerance-lifecycle-3。
 原始文件名及个体/事件/阶段键保留，但下述列的科学意义已经修改；
-旧0.1.11结果须使用冻结源码解释，不能以新读者重算。
+旧0.1.11/0.1.12结果须使用冻结源码解释，不能以新读者重算；本次设计见[非重叠世代说明](nonoverlapping_generations.md)。
 [模型](model.md)、[参数](parameters.md)和[科学修改设计](ecology_v0.1.12_design.md)给出定义。
 
 ## 运行、审计和汇总
@@ -14,7 +14,7 @@ python -m evo_sim.models.plant_insect.analysis.summarize_lifecycle --input <batc
 python -m evo_sim.models.plant_insect.analysis.summarize_qtl_run --input <batch>
 ```
 
-开发输出默认创建全新的 `codex/validation/v0.1.12/run<N>/`，不覆盖已有路径。
+开发输出默认创建全新的 `codex/validation/v0.1.13/run<N>/`，不覆盖已有路径。
 正式科研实验仅在用户明确安排时写results/。原始记录由审计独立重建后用于分析，
 汇总位于data/summary，不修改metadata或原始文件。完成执行、达到期限、有限期限存续和
 稳定共存是不同判断；计算保护中止之后保持unknown，不能填零当作灭绝。
@@ -32,7 +32,7 @@ python -m evo_sim.models.plant_insect.analysis.summarize_qtl_run --input <batch>
 
 ## 新生态记录
 
-| 文件与字段 | v0.1.12意义 |
+| 文件与字段 | v0.1.13意义 |
 | --- | --- |
 | snapshots.plant_chemical_traits | 五列PSM1、PSM2、Z、VOC1、VOC2 |
 | snapshots.insect_module_traits | 十列，末两列是[0,1]接触坐标；签名权重2*raw-1 |
@@ -49,8 +49,11 @@ python -m evo_sim.models.plant_insect.analysis.summarize_qtl_run --input <batch>
 | plants.R、X、resource_after_feeding | 取食前资源、实际消费、取食后资源 |
 | defoliation | X/R，R=0时0；不再是1-post/K |
 | tolerance_Z、recovery_rate | 遗传耐受坐标及基础恢复率+Z系数*Z*(X/资源容量K) |
-| resource_after_recovery / resource_next | 幸存旧株恢复后资源，死亡株为NA |
-| W_plant、parents.F_i | 基于恢复后资源的植物繁殖代理/母源乘子 |
+| resource_after_recovery | 存活到当代繁殖的植株恢复后资源，未存活为NA |
+| resource_next / microsite | 兼容列，恒NA；没有亲本资源跨代保留或空位上限 |
+| W_plant、parents.F_i、parents.phi_i | W=S*F*phi；F基于恢复后资源与成本；phi为局部密度因子 |
+| populations.N_retained / N_next | 植物N_retained恒0，N_next=N_offspring；昆虫仍为存活幼虫招募数 |
+| plant_proposals.established | 所有密度调节后子代均为true，不再执行空位抽签 |
 
 outside嗅觉外部选项可在接触前终止搜索；forced仍执行接触接受。
 contact_plant_ids与候选列表不同，不把未接触植物写成接触拒绝。
@@ -58,7 +61,8 @@ contact_plant_ids与候选列表不同，不把未接触植物写成接触拒绝
 
 阶段键维持：亲本/幼虫资源轮t，出生遗传记录generation=t+1，
 reproduction_round=t、adult_cohort=t+1。连接事件需case/replicate及个体类群/ID，
-两类群ID可能相同。植物offspring只包含建立成功新株；留存旧株另计。
+两类群ID可能相同。植物offspring是下一代全部植物，两类群相邻世代ID均不相交。
+原plant_microsite快照数组不再输出；父代resource_next保留为空以避免跨代资源含义。
 
 参考p为等机会固定面板中第一次嗅觉接近概率乘接触接受概率，
 不是完整重试后的最终产卵分布；不强制母虫偏好与后代表现匹配。
@@ -68,6 +72,11 @@ reproduction_round=t、adult_cohort=t+1。连接事件需case/replicate及个体
 
 `sensitivity_runs/trajectories/diagnostics/survival.csv`保留已有结果分类。
 幼虫预期招募为sum(W_insect)，实际为存活计数。无幼虫时比例为NA。
+植物 `plant_survived_to_reproduce` / `plant_survival_fraction` 是繁殖前存活计数及比例；
+`plant_losses` 为繁殖前死亡，`plant_cycle_losses` 为世代退出总数，当前等于轮初植物数。
+`plant_cycle_replacement_fraction` 为新子代数/世代退出数，`plant_retention_fraction` 恒0；
+`plant_resource_next_retained` 为老株保留资源合计，恒0，不是下一代植物资源总量。
+植物阶段图展示繁殖前存活比例，避免将完整世代退出画成繁殖前全灭。
 资源耗尽率仅在R>0植物中计算，受攻击耗尽率再限制herbivore_load>0；分母单列，
 耗尽容差1e-12*R。未启动、审计失败和计算停止保持区别。
 plant_start_deficit_mean加plant_consumption_capacity_fraction_mean等于
@@ -80,7 +89,28 @@ plant_post_resource_deficit_mean；它不再等于实际defoliation。
 
 A–E绘图入口仍针对P1/P2及mutation_off/qtl_mutating对照；B图改用独立PSM/VOC轴、
 加入接触坐标，不能把第三植物轴Z画成VOC。F–H谱系分析与--sensitivity入口保留。
-新protocol不支持直接读取0.1.11历史输出。
+新protocol不支持直接读取0.1.11/0.1.12历史输出。
+
+## 非重叠世代实现验证（2026-12-04）
+
+本次是用户授权的生活史与密度制约修改，机制边界见[设计](nonoverlapping_generations.md)。
+修改前 `74ef150` 原版143组测试通过；完整源码、输入及SHA256在
+`codex/history/before_nonoverlap_74ef150/`，未改写历史结果或共享标签。
+
+[小规模对照](../codex/validation/v0.1.13/run1/development_batch/validation_endpoints.csv)
+包含两个种子、有虫突变关/开及无虫对照，共6次三代运行，全部完成。
+[独立审计](../codex/validation/v0.1.13/run1/development_batch/audits/integrity_audit.json)
+通过18次转移、859条子代记录和70个突变事件，资源超用及相对收支误差均为0。
+三代终点植物36–75株；有虫重复昆虫仅0或1只，不能作为长期共存的证据。
+
+[固定相遇条件比较](../codex/validation/v0.1.13/run1/insect_preservation.json)
+在两个种子下逐项确认首代昆虫事件、选择、取食、存活、子代、传递、突变和快照
+与修改前完全一致；这不要求后续世代或默认空间初始化下的新旧轨迹相同。
+[机制核对](../codex/validation/v0.1.13/run1/preserved_mechanisms.json)确认保留的遗传、
+化学、防御、识别、取食和恢复计算主体不变。
+[独立安装包检查](../codex/validation/v0.1.13/run1/installed_package_check.json)
+完成安装目录导入、真实SLiM调用及单代审计，wheel含全部14个CSV及原SLiM脚本。
+上述检查属于软件实现与数学一致性验证，不是经验标定或生物学有效性的证明。
 
 ## 容量尺度补偿诱导项修正（2026-11-13）
 

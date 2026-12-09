@@ -1,0 +1,2 @@
+recipient,competitor,alpha,source_kind,source
+P1,P1,0.02,theoretical_placeholder,"Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included; not empirical calibration"

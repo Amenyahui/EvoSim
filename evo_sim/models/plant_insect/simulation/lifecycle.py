@@ -37,10 +37,8 @@ def transition(runtime, current: CommunityState, t: int):
         runtime, current, t, offspring=offspring, larvae=larvae, plant_update=plant_update
     )
     recruitment = recruit(
-        current,
         offspring=offspring,
         larvae=larvae,
-        plant_update=plant_update,
         plant_births=plant_births,
     )
     records, extinct = generation_records(

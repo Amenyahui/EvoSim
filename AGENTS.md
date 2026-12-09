@@ -1110,3 +1110,18 @@ supports reproduction. Retain independent audit reconstruction and transactional
 publication. Preserve v0.1.11 commit fd9ba73, its inputs and historical semantics;
 new readers must not reinterpret its outputs. SLiM's core genetic algorithm and
 speciation/reproductive-isolation mechanisms remain unchanged.
+
+# 19. Nonoverlapping Generations Protocol 0.1.13 (2026-12-04)
+
+The user authorized nonoverlapping plant generations and restoration of v0.1.7
+local density regulation, explicitly choosing alpha=0.02 within maternal labels
+and alpha=0.005 between labels. See `docs/nonoverlapping_generations.md`.
+Every parent exits after its reproduction opportunity; the next plant population
+contains only offspring, with reference feeding stock K each generation. Density
+acts on maternal fecundity through focal-inclusive periodic local counts; no
+microsite lottery or hard ecological population ceiling remains. Preserve v0.1.12
+within-generation survival and damage-induced tolerance recovery, QTL/SLiM,
+chemical defense, recognition, feeding and insect demography. Plant outcrossing
+remains global and nonself. Readers must reject superseded protocols rather than
+reinterpret historical records. Archive baseline `74ef150` and keep independent
+audit reconstruction and transactional publication.

@@ -2,8 +2,7 @@ extends: current_base.yaml
 simulation_metadata:
   num_steps_per_episode: 0
 batch:
-  purpose: Finite-microsite initial occupancy and resource diagnosis; zero population
-    updates
+  purpose: Nonoverlapping-cohort initial spatial and resource diagnosis; zero population updates
   replicates: 4
   cases:
   - name: P20_H60

@@ -1,4 +1,4 @@
-"""Adult reproduction stage; preserve v0.1.12 draw and execution order."""
+"""Adult reproduction stage; preserve v0.1.13 draw and execution order."""
 
 import json
 from dataclasses import dataclass
@@ -14,8 +14,8 @@ from evo_sim.models.plant_insect.biology.insects.demography import (
 )
 
 
-def sample_parents(pop, kind, S, F, runtime, generation):
-    """Plants survive this window; current adult insects have already survived it."""
+def sample_parents(pop, kind, S, F, phi, runtime, generation):
+    """Sample current-generation parents; survival never retains them in the next cohort."""
     k = int(kind == "insect")
     c = runtime.c
     maternal = np.ones(len(pop), bool) if k == 0 else pop.sex == 0
@@ -32,7 +32,7 @@ def sample_parents(pop, kind, S, F, runtime, generation):
             c.sexual_reproduction["insect_mate_radius"],
             c.spatial["grid_shape"],
         )
-    mu = (runtime.lp if k == 0 else runtime.li)[pop.species] * F
+    mu = (runtime.lp if k == 0 else runtime.li)[pop.species] * F * phi
     if not np.isfinite(mu).all():
         raise ComputationalLimit("nonfinite maternal offspring mean")
     q, expected, variance = maternal_moments(S, mu, potential, maternal)
@@ -66,12 +66,13 @@ def sample_parents(pop, kind, S, F, runtime, generation):
                 is_maternal_role=bool(maternal[i]),
                 S_i=float(S[i]),
                 F_i=float(F[i]),
-                W_i=float(S[i] * F[i]),
+                W_i=float(S[i] * F[i] * phi[i]),
+                phi_i=float(phi[i]),
                 lambda_s=float((runtime.lp if k == 0 else runtime.li)[pop.species[i]]),
                 conditional_mu=float(mu[i]),
                 mate_probability=float(q[i]),
-                expected_maternal_offspring=float(expected[i]) if k else None,
-                maternal_offspring_variance=float(variance[i]) if k else None,
+                expected_maternal_offspring=float(expected[i]),
+                maternal_offspring_variance=float(variance[i]),
                 expected_propagules=float(expected[i]) if not k else None,
                 propagule_variance=float(variance[i]) if not k else None,
                 propagule_count=int(counts[i]) if not k else None,
@@ -130,7 +131,7 @@ def prepare_adults(runtime, current: CommunityState, t: int) -> AdultReproductio
     runtime.stage = "adult_mating_and_potential_eggs"
     fi, processing_cost, sensory_cost = modules.maternal_fecundity(insects.module_traits, c)
     counts, candidates, hrows, _ = sample_parents(
-        insects, "insect", np.ones(len(insects)), fi, runtime, t
+        insects, "insect", np.ones(len(insects)), fi, np.ones(len(insects)), runtime, t
     )
     for i, row in enumerate(hrows):
         row.update(

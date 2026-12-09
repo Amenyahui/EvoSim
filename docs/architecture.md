@@ -2,6 +2,13 @@
 
 ## 范围与基线
 
+2026-12-04：当前 **Scientific Modification** 基于 `74ef150`，协议为0.1.13。
+用户授权恢复非重叠世代及v0.1.7局部竞争，同组0.02、异组0.005。
+包结构不变：biology/spatial计局部密度，simulation/stages在当代恢复后繁殖、
+以全部子代替换亲本，records记录密度及阶段贡献，audit用坐标距离独立重算邻域。
+不再使用空位抽签或老株资源跨代保留，旧输出由冻结源码读取。
+科学边界及归档说明见[非重叠世代设计](nonoverlapping_generations.md)。
+
 2026-11-09：当前任务为 **Scientific Modification**，以main提交fd9ba73为基线，
 科学版本升级为0.1.12。五维植物、十维昆虫继续使用既有QTL/SLiM与分层包。
 行为、取食、资源方程分别属于biology/insects和biology/plants；simulation和records接收结果，

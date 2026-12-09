@@ -26,7 +26,11 @@ def test_ten_plant_type_design():
     assert "plant_selfing" not in params["sexual_reproduction"]
     assert "pollen_radius" not in params["sexual_reproduction"]
     assert params["spatial"]["grid_shape"] == [10, 10]
-    assert params["plant_demography"]["microsites_per_cell"] == 10
+    assert "microsites_per_cell" not in params["plant_demography"]
+    assert params["spatial"]["competition_radius"] == 1
+    assert params["plant_competition_alpha"]["P1"] == {
+        f"P{i}": 0.02 if i == 1 else 0.005 for i in range(1, 11)
+    }
 
     genetics = params["genetics"]
     alleles = genetics["alleles"]

@@ -74,6 +74,7 @@ def initialize_community(config, initial=None):
     runtime.observe = runtime.c.record_observations
     runtime.reproduction_checkpoint = None
     runtime.lp, runtime.li = runtime.c.resolved_demography()
+    runtime.alpha = runtime.c.resolved_competition()
     runtime.rng = streams(runtime.c)
     runtime.result = dict(
         events=[],
@@ -164,8 +165,8 @@ def initialize_community(config, initial=None):
             ),
         )
         if runtime.c.spatial is not None:
-            community.plants.cells, community.insects.cells, community.plants.microsite = (
-                spatial.initial_positions(runtime.c, pl, hl)
+            community.plants.cells, community.insects.cells = spatial.initial_positions(
+                runtime.c, pl, hl
             )
             runtime.spatial_rng = [
                 np.random.default_rng(np.random.SeedSequence([runtime.c.seed, 150, 1, k]))
@@ -219,15 +220,16 @@ def finalize(state):
         resolved_B=None,
         resolved_weights=runtime.w.tolist(),
         resolved_plant_lambda=runtime.lp.tolist(),
+        resolved_plant_competition_alpha=runtime.alpha.tolist(),
         resolved_insect_lambda=runtime.li.tolist(),
         source_hash=source_hashes(),
         python=platform.python_version(),
         numpy=np.__version__,
         pandas=pd.__version__,
-        snapshot_semantics="t=0 founder insects/plants; plants retain IDs and microsites across insect generations; round t larvae recruit insect cohort t+1; plant newborns established each round; terminal t is snapshot only",
-        lifecycle_schema="dose-tolerance-lifecycle-2",
-        count_semantics="plant N_next=N_retained+N_offspring; N_propagules counts pre-establishment proposals; plant offspring means established newborn only; insect N_next counts recruited adults; no terminal/failed event rows",
-        resource_semantics="positive capacity K and carried B, 0<=B<=K; actual defoliation=X/B_before, zero if B_before=0; survival=exp(-mu0-muD*defoliation); surviving plants recover at base_rate+Z*tolerance_rate*(X/K), responding to capacity-scaled consumption; maternal output=chemical-cost factor*B_recovered/K; founder B=K, newborn B=fraction*K; growth is external production, not a closed carbon budget",
+        snapshot_semantics="both taxa have nonoverlapping generations; snapshot t+1 contains only offspring of t, with plant stock initialized at K; terminal t is snapshot only",
+        lifecycle_schema="nonoverlapping-dose-tolerance-lifecycle-3",
+        count_semantics="plant N_next=N_offspring and N_retained=0; every density-regulated propagule becomes a new plant, without site lottery; insect N_next counts recruited adults; no terminal/failed event rows",
+        resource_semantics="every plant cohort starts at K; actual defoliation=X/B_before, zero if B_before=0; survival=exp(-mu0-muD*defoliation) is survival to reproduction only; within-generation recovery_rate=r0+rZ*Z*(X/K); maternal mean=lambda*chemical-cost factor*B_recovered/K*local_density_phi; no inherited resource stock or closed carbon budget",
     )
     if modules.enabled(runtime.c):
         runtime.result["metadata"].update(
@@ -254,8 +256,8 @@ def finalize(state):
     runtime.result["metadata"].update(
         software_version=__version__,
         contribution_semantics="offspring_* and realized_genetic_contribution count all births; recruited_* and realized_recruitment_contribution count recruited adults; parents at round t; children adult_cohort t+1",
-        fitness_proxy_semantics="F_i/fp/fi are maternal output multipliers; plant W_i=S*F uses recovered resources; larval W_insect is nutritional survival times toxicity and antinutrition survival; q is full-demand chemical assay survival, never an intake multiplier; established plant births count genetic contribution",
-        maternal_expectation_semantics="plants: global surviving nonself donor required; expected_propagules and propagule_variance before shared microsite lottery; expected_maternal_offspring and maternal_offspring_variance missing because lottery couples establishment; insects: potential egg Poisson for females with adult mates, before oviposition rejection; no-mate females zero, males missing; no larval-survival or historical feeding factor in maternal egg expectation",
+        fitness_proxy_semantics="F_i/fp/fi are maternal output multipliers; plant W_i=S*F*phi uses recovered resources and local density, excluding lambda and mate availability; larval W_insect is nutrition times toxicity times antinutrition survival; q is full-demand chemical survival, never an intake multiplier; nuclear contributions count new offspring only",
+        maternal_expectation_semantics="plants: global surviving nonself donor required; conditional_mu=lambda*F*phi; expected maternal offspring=S*mate_probability*conditional_mu, variance=p*mu+p*(1-p)*mu^2; no site lottery; insects: potential egg Poisson for females with adult mates before host rejection and larval survival, males missing",
         allele_contribution_semantics="stage=birth or recruitment; each uses its own parental role-count weights and observed child genotypes; for plant maternal founder-group summaries, weighted parents may include fathers from other groups, so the contribution term includes mixing; recruitment transmission residual also includes larval viability selection",
         insect_lambda_semantics="eligible females: Poisson(lambda_egg * max(0, 1 - insect_cost*sum(met_E) - sensory_cost*sum(sense_E))); costs use inherited expression coordinates, not derived I; males have no egg output; no past maternal feeding gain",
         host_background_semantics="birth host species; founders unknown; directed parental source to child destination at half each nuclear role; not independent populations or effective migration",
@@ -279,7 +281,7 @@ def finalize(state):
         genetic_architecture_sha256=hashlib.sha256(architecture.encode()).hexdigest(),
         config_sha256=hashlib.sha256(payload.encode()).hexdigest(),
         genetic_rng="NumPy founders: SeedSequence([seed,140,0,taxon,species]); SLiM seeds: SeedSequence([seed,140,4,taxon,generation]).generate_state(2)+1; first meiosis, second Eidos QTL mutation",
-        rng="SeedSequence([seed,130,phase,taxon,species]); 0 init, 1 ecology, 2 survival, 3 maternal births, 5 mate choice, 6 founder sex, 7 offspring sex, 8 cue shuffle, 9 shared plant establishment lottery",
+        rng="SeedSequence([seed,130,phase,taxon,species]); 0 init, 1 ecology, 2 survival, 3 maternal births, 5 mate choice, 6 founder sex, 7 offspring sex, 8 cue shuffle; phase 9 is reserved and not consumed",
         spatial_rng="SeedSequence([seed,150,0]) plants; [seed,150,2] insects; [seed,150,1,taxon] maternal dispersal",
         inheritance="both taxa: SLiM native addCrossed, copy 0 maternal and copy 1 paternal; plants use global random nonself donors across founder groups; insects use local same-pool males; marker boundary r=(1-exp(-2*distance_Morgan))/2",
         mutation_semantics="per transmitted abstract QTL copy per newborn, independently in both parental copies; not per nucleotide or elapsed year; switches and rates remain configuration-defined",

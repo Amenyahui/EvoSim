@@ -131,8 +131,8 @@ def _source(mapping, ident):
 def _summarize_run(folder, design, ancestry_reference_generation=None):
     """Return tables from one saved run without calling simulation functions."""
     metadata = json.loads((folder / "metadata.json").read_text(encoding="utf-8"))
-    if metadata["version"] != "0.1.12" or metadata.get("genetics_version") != "slim-qtl-6":
-        raise ValueError("lineages require current 0.1.12 / slim-qtl-6 saved ledgers")
+    if metadata["version"] != "0.1.13" or metadata.get("genetics_version") != "slim-qtl-6":
+        raise ValueError("lineages require current 0.1.13 / slim-qtl-6 saved ledgers")
     hashes = {}
 
     def checked(name):
@@ -216,39 +216,20 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
             )
             mappings[t, kind], groups[t, kind] = mapping, current
             incoming, outgoing, weights = defaultdict(set), defaultdict(set), Counter()
-            retained_weights = Counter()
             if t:
                 births = offspring[(offspring.kind == kind) & (offspring.adult_cohort == t)]
                 recruits = births[births.recruited]
                 previous = mappings[t - 1, kind]
-                retained_ids = set(mapping) & set(previous) if kind == "plant" else set()
-                if set(recruits.offspring_id) & retained_ids or (
-                    set(recruits.offspring_id) | retained_ids != set(mapping)
-                ):
-                    raise ValueError(
-                        f"{kind} retained adults and recruits do not match snapshot {t}"
-                    )
-                prior = states[t - 1]
-                previous_index = {int(ident): i for i, ident in enumerate(prior[kind + "_ids"])}
-                current_index = {int(ident): i for i, ident in enumerate(state[kind + "_ids"])}
-                for ident in sorted(retained_ids):
-                    left, right = previous_index[ident], current_index[ident]
-                    for suffix in ("_species", "_genotypes", "_cells", "_microsite"):
-                        key = kind + suffix
-                        if (
-                            key in prior
-                            and key in state
-                            and not np.array_equal(prior[key][left], state[key][right])
-                        ):
-                            raise ValueError(f"retained {kind} {ident} changed {key}")
-                    source, target = previous[ident], mapping[ident]
-                    retained_weights[source, target] += 1
+                if set(mapping) & set(previous):
+                    raise ValueError("nonoverlapping generations cannot contain retained parents")
+                if set(recruits.offspring_id) != set(mapping):
+                    raise ValueError(f"{kind} recruits do not match snapshot {t}")
                 for child in recruits.itertuples(index=False):
                     target = mapping[int(child.offspring_id)]
                     for ident in (child.maternal_id, child.paternal_id):
                         source = _source(previous, ident)
                         weights[source, target] += 0.5
-                for source, target in sorted(set(weights) | set(retained_weights)):
+                for source, target in sorted(weights):
                     if source in groups[t - 1, kind] and target in current:
                         incoming[target].add(source)
                         outgoing[source].add(target)
@@ -260,15 +241,13 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
                             source_cluster=source,
                             target_cluster=target,
                             recruited_genetic_contribution=weights[source, target],
-                            retained_individuals=retained_weights[source, target],
+                            retained_individuals=0,
                         )
                     )
                 for old, details in groups[t - 1, kind].items():
                     if not outgoing[old]:
                         pool_alive = np.any(pools == details["compatibility_pool"])
-                        represented = any(
-                            source == old for source, _ in set(weights) | set(retained_weights)
-                        )
+                        represented = any(source == old for source, _ in weights)
                         tables["lineage_events"].append(
                             dict(
                                 generation=t,
@@ -281,8 +260,6 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
                                 else (
                                     "observation_not_detected"
                                     if represented
-                                    else "no_retained_or_recruited_descendants"
-                                    if kind == "plant"
                                     else "no_recruited_descendants"
                                 ),
                                 event_scope="operational_component",
@@ -536,10 +513,10 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
 
 
 def summarize(batch, design, ancestry_reference_generation=None):
-    """Summarize an audited v0.1.12 batch; return output tables for further inspection."""
+    """Summarize an audited v0.1.13 batch; return output tables for further inspection."""
     batch = batch if isinstance(batch, Batch) else Batch.open(Path(batch))
-    if read_settings(batch.path).get("version") != "0.1.12":
-        raise ValueError("lineages require a v0.1.12 batch")
+    if read_settings(batch.path).get("version") != "0.1.13":
+        raise ValueError("lineages require a v0.1.13 batch")
     settings = read_design(design)
     collected, inputs, processing = defaultdict(list), {}, []
     for run in batch.status.itertuples(index=False):

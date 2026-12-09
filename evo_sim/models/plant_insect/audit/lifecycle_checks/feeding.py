@@ -1,4 +1,4 @@
-"""Independent feeding checks; equations preserved from v0.1.12 audit."""
+"""Independent feeding checks; equations preserved from v0.1.13 audit."""
 
 import numpy as np
 

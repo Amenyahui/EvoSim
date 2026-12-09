@@ -93,7 +93,18 @@ def test_csv_relative_paths_overrides_and_self_contained_results():
 def test_replacing_csv_tables_removes_old_species_instead_of_merging():
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        path = experiment(folder, ("species", "founder_frequencies", "reference_traits"))
+        path = experiment(
+            folder, ("species", "competition", "founder_frequencies", "reference_traits")
+        )
+        competition = folder / "data/competition.csv"
+        write_records(
+            competition,
+            [
+                row
+                for row in records(competition)
+                if row["recipient"] != "P2" and row["competitor"] != "P2"
+            ],
+        )
         for name in ("species", "founder_frequencies", "reference_traits"):
             file = folder / "data" / f"{name}.csv"
             write_records(file, [row for row in records(file) if row["species_id"] != "P2"])
@@ -165,7 +176,7 @@ def test_csv_vector_columns_follow_current_trait_width():
 
 def test_builtin_csv_inputs_are_complete_and_resolved():
     loaded = get_runner().config
-    assert len(loaded["input_sources"]) == 5 and "input_files" not in loaded
+    assert len(loaded["input_sources"]) == 6 and "input_files" not in loaded
     for source in loaded["input_sources"].values():
         assert hashlib.sha256(Path(source["path"]).read_bytes()).hexdigest() == source["sha256"]
     p = loaded["parameters"]

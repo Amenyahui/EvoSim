@@ -31,7 +31,6 @@ def small_config(**changes):
     values.update(generations=1, plant_sizes=[8], insect_sizes=[16], choice_mode="forced")
     values.update(changes)
     c = Config(**values)
-    c.plant_demography.update(microsites_per_cell=max(1, 4 * sum(c.plant_sizes)))
     c.spatial.update(
         initial_plant_cells=[[0, 0]] * sum(c.plant_sizes),
         initial_insect_cells=[[0, 0]] * sum(c.insect_sizes),
@@ -121,27 +120,20 @@ def test_storage_budget_includes_initial_terminal_and_zero_birth_snapshots():
         result = simulate(zero)
         assert result["metadata"]["status"]["status"] == expected
         assert result["metadata"]["stored_genotype_values"] <= budget
-    # Full plant occupancy and a lone insect yield no newborns.
+    # A lone plant has no outcross donor; a lone insect has no mate.
     zero = small_config(plant_sizes=[1], insect_sizes=[1])
-    zero.plant_demography.update(
-        background_mortality_rate=0, defoliation_mortality_rate=0, microsites_per_cell=1
-    )
+    zero.plant_demography.update(background_mortality_rate=0, defoliation_mortality_rate=0)
     zero.spatial.update(
         grid_shape=[1, 1], search_radius=0, plant_dispersal_radius=0, insect_dispersal_radius=0
     )
     zero.sexual_reproduction["insect_mate_radius"] = 0
     initial = 2 * len(zero.genetics["loci"])
-    retained_plant_values = 2 * sum(l["organism"] == "plant" for l in zero.genetics["loci"])
-    zero.genetics["max_genotype_values_safety"] = initial + retained_plant_values
+    zero.genetics["max_genotype_values_safety"] = initial
     result = simulate(zero)
     assert result["metadata"]["status"]["status"] == "completed"
     assert not result["offspring"] and not result["metadata"]["slim_calls"]
     assert len(result["snapshots"]) == 2
-    assert (
-        stored_values(result)
-        == result["metadata"]["stored_genotype_values"]
-        == initial + retained_plant_values
-    )
+    assert stored_values(result) == result["metadata"]["stored_genotype_values"] == initial
 
 
 def test_missing_backend_cli_and_strict_execution_acceptance():

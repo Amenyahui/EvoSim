@@ -29,7 +29,7 @@ def test_completed_feeding_window_does_not_repeat_host_death_on_larvae():
         "P1": c.parameter_provenance["plant_offspring_lambda"]["P1"]
     }
     c.genetics["founder_frequencies"].pop("P2", None)
-    c.plant_demography.update(background_mortality_rate=1000.0, microsites_per_cell=2)
+    c.plant_demography.update(background_mortality_rate=1000.0)
     c.spatial.update(initial_plant_cells=[[0, 0]] * 2, initial_insect_cells=[[0, 0]] * 20)
     result = simulate(c)
     assert result["metadata"]["status"]["status"] == "completed"

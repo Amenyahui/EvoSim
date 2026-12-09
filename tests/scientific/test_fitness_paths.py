@@ -93,7 +93,9 @@ def plant_contribution(c, genetic, genome, values, consumed):
             3: {0: [Stream(), Stream()]},
         },
     )
-    counts, _, rows, _ = sample_parents(pop, "plant", survival, factor, runtime, 0)
+    counts, _, rows, _ = sample_parents(
+        pop, "plant", survival, factor, np.ones(len(pop)), runtime, 0
+    )
     mothers = np.repeat(np.arange(3), counts)
     children = inherit(genetic, genome, "plant", mothers)
     contributions(rows, mothers, np.full(len(mothers), 2, int), np.ones(len(mothers), bool))

@@ -1,4 +1,4 @@
-"""Plant dynamics stage; preserve v0.1.12 draw and execution order."""
+"""Within-generation plant survival/recovery and locally regulated offspring production."""
 
 from dataclasses import dataclass
 
@@ -26,6 +26,7 @@ class PlantDynamics:
     S: np.ndarray
     recovered: np.ndarray
     recovery_rate: np.ndarray
+    phi: np.ndarray
     pcounts: np.ndarray
     pcandidates: list[np.ndarray]
     prows: list[dict]
@@ -33,8 +34,6 @@ class PlantDynamics:
     npropagules: int
     propagule_mothers: np.ndarray
     proposal_cells: np.ndarray
-    winners: np.ndarray
-    proposal_sites: np.ndarray
 
 
 def update_plants(
@@ -45,10 +44,11 @@ def update_plants(
     offspring: OffspringGenetics,
     larvae: LarvalDevelopment,
 ) -> PlantDynamics:
-    """Update plant resources/survival, then propose and establish propagules."""
+    """Survive to reproduction, recover and produce a fully replacing plant cohort."""
     c = runtime.c
     plants = current.plants
     runtime.stage = "plant_survival_and_reproduction"
+    phi = spatial.local_competition(plants.cells, plants.species, runtime.alpha, c)
     post, defoliation, S, recovered = plant_resource_update(
         larvae.capacity,
         larvae.e["X"],
@@ -57,7 +57,7 @@ def update_plants(
         plants.chemical_traits[:, 2],
     )
     pcounts, pcandidates, prows, psurvived = sample_parents(
-        plants, "plant", S, larvae.e["fp"] * recovered / larvae.maximum, runtime, t
+        plants, "plant", S, larvae.e["fp"] * recovered / larvae.maximum, phi, runtime, t
     )
     npropagules = sum(map(int, pcounts))
     if npropagules + len(offspring.hids) > c.max_individuals_safety:
@@ -71,17 +71,13 @@ def update_plants(
         c.spatial["grid_shape"],
         runtime.spatial_rng[0],
     )
-    winners, proposal_sites = spatial.establish_propagules(
-        proposal_cells, plants.microsite[psurvived], c, runtime.rng[9][0][0]
-    )
-    nplants = len(winners)
-    retained = int(psurvived.sum())
-    if retained + nplants + int(larvae.survived.sum()) > c.max_individuals_safety:
+    nplants = npropagules
+    if nplants + int(larvae.survived.sum()) > c.max_individuals_safety:
         raise ComputationalLimit(
-            "retained and recruited population exceeds safety; no transition committed"
+            "next-generation population exceeds safety; no transition committed"
         )
     snapshot_values = 2 * (
-        len(offspring.genetic.loci["plant"]) * (retained + nplants)
+        len(offspring.genetic.loci["plant"]) * nplants
         + len(offspring.genetic.loci["insect"]) * int(larvae.survived.sum())
     )
     offspring.genetic.preflight(
@@ -98,6 +94,7 @@ def update_plants(
         recovery_rate=leaf_recovery_rate(
             plants.chemical_traits[:, 2], larvae.e["X"] / larvae.maximum, c.plant_demography
         ),
+        phi=phi,
         pcounts=pcounts,
         pcandidates=pcandidates,
         prows=prows,
@@ -105,6 +102,4 @@ def update_plants(
         npropagules=npropagules,
         propagule_mothers=propagule_mothers,
         proposal_cells=proposal_cells,
-        winners=winners,
-        proposal_sites=proposal_sites,
     )

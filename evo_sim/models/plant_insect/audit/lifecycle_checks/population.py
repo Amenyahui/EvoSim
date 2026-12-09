@@ -1,4 +1,4 @@
-"""Independent population checks; equations preserved from v0.1.12 audit."""
+"""Independent population checks; equations preserved from v0.1.13 audit."""
 
 import json
 from itertools import combinations
@@ -245,7 +245,7 @@ def audit_parents(
         labels,
         "P" if k == 0 else "H",
     )
-    mu = lam * F * int(active)
+    mu = lam * F * phi
     counts = np.zeros(len(ids), int)
     eligible = maternal & survived & np.array([len(pool) > 0 for pool in pools], bool)
     for s in range(len(c.plant_sizes if k == 0 else c.insect_sizes)):
@@ -262,13 +262,14 @@ def audit_parents(
             is_maternal_role=bool(maternal[i]),
             S_i=S[i],
             F_i=F[i],
-            W_i=S[i] * F[i],
+            W_i=S[i] * F[i] * phi[i],
+            phi_i=phi[i],
             lambda_s=lam[i],
             conditional_mu=mu[i],
             mate_probability=q,
-            expected_maternal_offspring=prob * mu[i] if k and maternal[i] else None,
+            expected_maternal_offspring=prob * mu[i] if maternal[i] else None,
             maternal_offspring_variance=prob * mu[i] + prob * (1 - prob) * mu[i] ** 2
-            if k and maternal[i]
+            if maternal[i]
             else None,
             survived_to_mating_stage=bool(survived[i]),
             eligible_as_mother=bool(active and maternal[i] and survived[i]),
@@ -314,8 +315,6 @@ def check_population(path, c, states, loci, catalog, phenotype, spec):
     ]
     shape = np.asarray(c.spatial["grid_shape"])
     first = states[0]
-    microsites = c.plant_demography["microsites_per_cell"]
-    total_sites = int(np.prod(shape)) * microsites
     for k, kind in enumerate(("plant", "insect")):
         sizes = c.plant_sizes if k == 0 else c.insect_sizes
         ids, labels, g = (first[kind + x] for x in ("_ids", "_species", "_genotypes"))
@@ -325,28 +324,14 @@ def check_population(path, c, states, loci, catalog, phenotype, spec):
         initial_rng = np.random.default_rng(
             np.random.SeedSequence([c.seed, 150, 0 if k == 0 else 2])
         )
+        expected_cells = (
+            initial_rng.integers(0, shape, size=(len(ids), 2))
+            if given is None
+            else np.asarray(given, int).reshape(-1, 2)
+        )
         if k == 0:
-            if given is None:
-                slots = initial_rng.choice(total_sites, len(ids), replace=False)
-                cells = slots // microsites
-                expected_cells = np.column_stack((cells // shape[1], cells % shape[1]))
-            else:
-                expected_cells = np.asarray(given, int).reshape(-1, 2)
-                occupied, slots = set(), []
-                for cell in expected_cells:
-                    start = int(cell[0] * shape[1] + cell[1]) * microsites
-                    slot = next(i for i in range(start, start + microsites) if i not in occupied)
-                    occupied.add(slot)
-                    slots.append(slot)
-            np.testing.assert_array_equal(first["plant_microsite"], slots)
             close(
                 first["plant_resource"], vector(c.resource_capacity, labels, "P"), "founder stock"
-            )
-        else:
-            expected_cells = (
-                initial_rng.integers(0, shape, size=(len(ids), 2))
-                if given is None
-                else np.asarray(given).reshape(-1, 2)
             )
         np.testing.assert_array_equal(first[kind + "_cells"], expected_cells)
         for s, size in enumerate(sizes):
@@ -374,15 +359,10 @@ def check_population(path, c, states, loci, catalog, phenotype, spec):
         )
         np.testing.assert_array_equal(first["insect_sex"][mask], expected.astype(np.int8))
     for state in states:
-        sites = state["plant_microsite"]
+        assert "plant_microsite" not in state, "nonoverlapping cohorts have no microsites"
         stocks = state["plant_resource"]
         capacities = vector(c.resource_capacity, state["plant_species"], "P")
-        assert sites.dtype.kind in "iu" and len(sites) == len(np.unique(sites))
-        assert ((sites >= 0) & (sites < total_sites)).all()
-        np.testing.assert_array_equal(
-            sites // microsites,
-            state["plant_cells"][:, 0] * shape[1] + state["plant_cells"][:, 1],
-        )
+        close(stocks, capacities, "each plant cohort starts with full reference stock")
         assert stocks.shape == capacities.shape and np.isfinite(stocks).all()
         assert ((stocks >= 0) & (stocks <= capacities)).all()
         close(state["R"], stocks, "snapshot stock")
@@ -421,4 +401,4 @@ def check_population(path, c, states, loci, catalog, phenotype, spec):
                     np.testing.assert_array_equal(
                         exported[f"g{t:06d}_{kind}{suffix}"], state[kind + suffix]
                     )
-    return rng, spatial_rng, shape, first, microsites
+    return rng, spatial_rng, shape, first

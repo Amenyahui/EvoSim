@@ -49,9 +49,9 @@ class Batch:
     def open(cls, batch):
         """Load and check shared batch metadata once; create only the summary directory."""
         path = Path(batch).resolve()
-        if read_settings(path).get("version") != "0.1.12":
+        if read_settings(path).get("version") != "0.1.13":
             raise ValueError(
-                "Current analysis requires model protocol 0.1.12; use frozen history for old results"
+                "Current analysis requires model protocol 0.1.13; use frozen history for old results"
             )
         audit = read_audit(path)
         status = pd.read_csv(path / "data" / "run_status.csv")

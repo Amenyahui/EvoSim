@@ -6,7 +6,6 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import pandas as pd
 
-from evo_sim.models.plant_insect import get_runner
 from evo_sim.models.plant_insect.analysis.common import Batch, sha256
 from evo_sim.models.plant_insect.analysis.summaries.lifecycle import (
     summarize,
@@ -22,11 +21,13 @@ from tests.support import config, raises
 
 
 def test_sexual_plants_are_audited_and_summarized():
+    c = config(generations=2, insect_sizes=[30])
+    c.resource_capacity = {"P1": 10.0, "P2": 10.0}
     with TemporaryDirectory() as tmp:
         root = Path(tmp) / "batch"
         run(
             dict(
-                base=dict(get_runner().config["parameters"], generations=2),
+                base=config_payload(c),
                 cases=[dict(name="current", overrides={})],
                 replicates=1,
             ),
@@ -84,10 +85,8 @@ def test_sexual_plants_are_audited_and_summarized():
 
 def test_audit_replays_cross_label_plant_parents():
     c = config(plant_sizes=[1, 1], insect_sizes=[0], generations=2)
-    c.plant_demography.update(
-        background_mortality_rate=0, defoliation_mortality_rate=0, microsites_per_cell=6
-    )
-    c.plant_offspring_lambda = {"P1": 100.0, "P2": 100.0}
+    c.plant_demography.update(background_mortality_rate=0, defoliation_mortality_rate=0)
+    c.plant_offspring_lambda = {"P1": 20.0, "P2": 20.0}
     c.spatial.update(
         grid_shape=[1, 1],
         initial_plant_cells=[[0, 0], [0, 0]],
@@ -103,7 +102,8 @@ def test_audit_replays_cross_label_plant_parents():
             root,
         )
         folder = root / "data/cross/rep01"
-        assert audit_run(folder)["contribution_audit"]
+        checked = audit_run(folder)
+        assert checked["contribution_audit"] and checked["transitions"] == 2
         births = pd.read_csv(folder / "offspring.csv")
         first = births[births.generation.eq(1)]
         assert len(first) and first.maternal_species.ne(first.paternal_species).all()

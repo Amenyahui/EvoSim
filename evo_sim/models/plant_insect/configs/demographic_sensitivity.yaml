@@ -25,10 +25,11 @@ batch:
     overrides:
       plant_demography:
         resource_recovery_rate: 1.3862943611198906
-  - name: newborn_half
+  - name: competition_radius_zero
     overrides:
-      plant_demography:
-        newborn_resource_fraction: 0.5
+      spatial:
+        competition_radius: 0
   - name: plants_only
     overrides:
-      insect_sizes: [0]
+      insect_sizes:
+      - 0

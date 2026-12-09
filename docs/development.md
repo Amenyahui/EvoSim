@@ -4,6 +4,12 @@
 [architecture.md](architecture.md)。结构重构保持 v0.1.11 科学协议，不能同时修改方程、
 默认参数、随机数消耗、生活史顺序或输出含义。
 
+2026-12-04用户另行授权的非重叠世代修改使用0.1.13协议，具体边界见
+[设计说明](nonoverlapping_generations.md)。修改前的 `74ef150` 全部受版本控制文件已按原路径
+保存于 `codex/history/before_nonoverlap_74ef150/source`，同级清单记录SHA256、版本、
+依赖及执行方式；历史模拟结果和既有标签保持。开发验证写入
+`codex/validation/v0.1.13/run1`，不得写入正式实验目录。
+
 ## 环境与命令
 
 Python >= 3.10；Python 依赖和开发依赖由 `pyproject.toml` 定义：

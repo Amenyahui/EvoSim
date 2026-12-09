@@ -2,6 +2,7 @@ extends: current_base.yaml
 input_files:
   species: ../inputs/current/single_species.csv
   founder_frequencies: ../inputs/current/single_founder_frequencies.csv
+  competition: ../inputs/current/single_competition.csv
 simulation_metadata:
   num_steps_per_episode: 3
 batch:

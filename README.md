@@ -1,6 +1,6 @@
 ﻿# evoSim
 
-植物—植食性昆虫共同演化个体模型。当前科学版本0.1.12：遗传slim-qtl-6、功能expression-tuning-contact-3、生活史dose-tolerance-lifecycle-2。植物五维PSM1/PSM2/Z/VOC1/VOC2，昆虫十维含两个接触响应坐标。实际摄入后计算化学处理、毒性与抗营养存活，Z促进植物叶片恢复，恢复后资源参与繁殖。新系数均为显式理论假设，未按共存或专化结果拟合。
+植物—植食性昆虫共同演化个体模型。当前科学版本0.1.13：植物和昆虫均采用非重叠世代，恢复局部密度制约，保留v0.1.12的遗传、防御、识别、取食和耐受机制。植物五维PSM1/PSM2/Z/VOC1/VOC2，昆虫十维含两个接触响应坐标。实际摄入后计算化学处理、毒性与抗营养存活，Z促进当代叶片恢复，恢复后资源参与繁殖。参数均为显式理论假设，未按共存或专化结果拟合。
 
 ## 运行与阅读
 
@@ -24,7 +24,7 @@ python -m evo_sim.models.plant_insect.audit --input codex/validation/resource_ex
 python -m evo_sim.models.plant_insect.analysis.plot_diagnostics --input codex/validation/resource_example --sensitivity
 ```
 
-默认入口使用10种初始化学类型，每型20株，共200株；10×10格、每格3个建立位点，H1初始200只。指定输出目录须不存在；省略 `--out` 默认放入 `codex/validation/v<version>/run<N>`。正式科研实验须由用户明确安排并显式指定 `--out results/...`。
+默认入口使用10种初始化学类型，每型20株，共200株；10×10周期格、无建立位点硬上限，H1初始200只。局部竞争半径1，同组/异组系数为0.02/0.005。指定输出目录须不存在；省略 `--out` 默认放入 `codex/validation/v<version>/run<N>`。正式科研实验须由用户明确安排并显式指定 `--out results/...`。
 
 | 文档 | 内容 |
 | --- | --- |
@@ -38,7 +38,7 @@ python -m evo_sim.models.plant_insect.analysis.plot_diagnostics --input codex/va
 代码按 `config/`、`biology/`、`simulation/`、`records/`、`audit/` 和
 `analysis/` 分层，生命周期在 `simulation/stages/` 中依次执行。测试按用途分为
 `unit/`、`integration/`、`scientific/` 和 `acceptance/`，仍使用 `python -m tests`
-运行全部检查。本次是科学机制修改；固定种子在0.1.12内可复现，新旧版本轨迹不要求相同。SLiM核心脚本、随机流种子派生、空间与事务提交机制保持。原分析命令继续可用，历史数据用冻结源码读取。
+运行全部检查。本次是科学机制修改；固定种子在0.1.13内可复现，新旧版本轨迹不要求相同。SLiM核心脚本、随机流种子派生和事务提交机制保持；植物初始位置恢复为可同格的均匀抽样，停止消耗空位抽签流。原分析命令继续可用，历史数据用冻结源码读取。
 
 <a id="current-work"></a>
 
@@ -51,7 +51,7 @@ python -m evo_sim.models.plant_insect.analysis.plot_diagnostics --input codex/va
 不增加物种形成或隔离机制。默认十类型对照仍关闭双方新突变。
 
 详细方程见[模型](docs/model.md)，参数值、单位及证据见[参数](docs/parameters.md)，
-修改论证见[设计](docs/ecology_v0.1.12_design.md)，实际测试和小规模运行见[输出与验证](docs/results.md)。
-历史0.1.11的验收不构成0.1.12验证，固定期限存续也不证明长期共存或共同演化。
+修改论证见[非重叠世代设计](docs/nonoverlapping_generations.md)与保留的[生态机制设计](docs/ecology_v0.1.12_design.md)，实际测试和小规模运行见[输出与验证](docs/results.md)。
+历史0.1.11/0.1.12的验收不构成0.1.13验证，固定期限存续也不证明长期共存或共同演化。
 
 0.1.10及以前的结果不迁移、不改哈希；简化前源码、配置、输入、测试、路径映射和SHA256见[冻结包](codex/history/before_simplification_0.1.11_20261106T034842Z/README.md)。历史0.1.9/0.1.10验证及读取边界见[输出](docs/results.md#feedback-validation)。

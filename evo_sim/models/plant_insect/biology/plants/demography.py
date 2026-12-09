@@ -29,7 +29,8 @@ def plant_resource_update(stock, consumed, capacity, spec, tolerance):
     Stock, consumption and capacity share the configured edible biomass unit.
     Z is a normalized inherited tolerance coordinate; configured rates are per
     insect generation. Low initial stock alone is not herbivore damage.
-    Recovery is conditional on survival; callers apply it only to retained plants.
+    Recovery is conditional on survival to reproduction within this generation;
+    parents and their recovered stock are not retained in the next generation.
     """
     stock, consumed, capacity = (np.asarray(a, float) for a in (stock, consumed, capacity))
     if (

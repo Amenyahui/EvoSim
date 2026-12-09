@@ -1,4 +1,4 @@
-"""Oviposition stage; preserve v0.1.12 draw and execution order."""
+"""Oviposition stage; preserve v0.1.13 draw and execution order."""
 
 from dataclasses import dataclass
 

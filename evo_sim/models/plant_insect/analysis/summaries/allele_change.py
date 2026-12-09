@@ -191,7 +191,7 @@ def decompose_run(path: Path) -> tuple[pd.DataFrame, dict[str, str]]:
     """Read a previously audited run; verify input hashes and preserve all raw files."""
     path = Path(path)
     meta = json.loads((path / "metadata.json").read_text(encoding="utf-8"))
-    if meta["version"] != "0.1.12":
+    if meta["version"] != "0.1.13":
         raise ValueError("current recorded QTL protocol required")
     files = ["offspring.csv", "gamete_transmissions.csv", "genetic_loci.csv"]
     snapshots = sorted((path / "snapshots").glob("g*.npz"))
@@ -223,6 +223,9 @@ def decompose_run(path: Path) -> tuple[pd.DataFrame, dict[str, str]]:
         for file in snapshots[1:]:
             with np.load(file, allow_pickle=False) as state:
                 after = dict(state)
+            for kind in loci:
+                if np.intersect1d(before[kind + "_ids"], after[kind + "_ids"]).size:
+                    raise ValueError("nonoverlapping allele-change records cannot retain parents")
             tables.append(decompose_transition(before, after, offspring, tx, loci, sizes))
             before = after
     result = pd.concat(tables, ignore_index=True) if tables else pd.DataFrame(columns=COLUMNS)

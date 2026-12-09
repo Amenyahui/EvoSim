@@ -180,11 +180,11 @@ DEMOGRAPHY = dict(
     plant_survival="bernoulli",
     insect_survival="bernoulli",
     offspring_distribution_given_survival="poisson",
-    plant_density_stage="vacant_microsite_lottery",
+    plant_density_stage="local_maternal_fecundity",
     insect_independent_density_factor=False,
     immigration=False,
     seed_bank=False,
-    plant_overlapping_generations=True,
+    plant_overlapping_generations=False,
     insect_overlapping_generations=False,
 )
 
@@ -233,6 +233,7 @@ class Config(_ResourceConfig):
     plant_offspring_lambda: object
     insect_offspring_lambda: object
     plant_demography: object
+    plant_competition_alpha: object
     demography: object
     illustrative_only: object
     parameter_provenance: object
@@ -259,13 +260,13 @@ class Config(_ResourceConfig):
                 "nonnegative generations and record_every=1 required for full demographic audit"
             )
         if (
-            self.model_version != "0.1.12"
-            or self.life_history != "resource_coupled_plants_larval_insects"
+            self.model_version != "0.1.13"
+            or self.life_history != "nonoverlapping_plants_larval_insects"
             or not isinstance(self.genetics, dict)
             or self.genetics.get("schema_version") != "slim-qtl-6"
         ):
             raise ValueError(
-                "current model_version=0.1.12 and slim-qtl-6 resource-coupled plant life history required"
+                "current model_version=0.1.13 and slim-qtl-6 nonoverlapping life history required"
             )
         if self.demography != DEMOGRAPHY or any(
             type(self.demography[k]) is not type(v) for k, v in DEMOGRAPHY.items()
@@ -286,12 +287,14 @@ class Config(_ResourceConfig):
             raise ValueError("explicit illustrative_only and study_site required")
         ps, hs = names("P", self.plant_sizes), names("H", self.insect_sizes)
         self.resolved_demography()
+        self.resolved_competition()
         self.validate_plant_demography()
         self.validate_ecology()
         provenance = self.parameter_provenance
         required = {
             "plant_offspring_lambda": ps,
             "insect_offspring_lambda": hs,
+            "plant_competition_alpha": ps,
         }
         if not isinstance(provenance, dict) or not set(required) | {
             "inherited_ecology",
@@ -307,7 +310,12 @@ class Config(_ResourceConfig):
             if not isinstance(group, dict) or set(group) != set(keys):
                 raise ValueError(f"provenance {field} species keys mismatch")
             for key in keys:
-                entries.append(group[key])
+                if field == "plant_competition_alpha":
+                    if not isinstance(group[key], dict) or set(group[key]) != set(ps):
+                        raise ValueError("alpha provenance needs every recipient/competitor pair")
+                    entries.extend(group[key].values())
+                else:
+                    entries.append(group[key])
         entries += [
             provenance[key] for key in ("inherited_ecology", "resources", "plant_demography")
         ]
@@ -374,6 +382,14 @@ class Config(_ResourceConfig):
         li = species_map(self.insect_offspring_lambda, hs, "insect_offspring_lambda", True)
         return lp, li
 
+    def resolved_competition(self) -> np.ndarray:
+        """Return the nonnegative local competition matrix, rows recipient/columns competitor."""
+        ps = names("P", self.plant_sizes)
+        alpha = self.plant_competition_alpha
+        if not isinstance(alpha, dict) or set(alpha) != set(ps):
+            raise ValueError("plant_competition_alpha needs a complete species matrix")
+        return np.stack([species_map(alpha[s], ps, "alpha row") for s in ps])
+
     def validate_plant_demography(self):
         spec = self.plant_demography
         rates = (
@@ -382,20 +398,11 @@ class Config(_ResourceConfig):
             "resource_recovery_rate",
             "tolerance_recovery_rate",
         )
-        required = set(rates) | {
-            "newborn_resource_fraction",
-            "microsites_per_cell",
-        }
+        required = set(rates)
         if not isinstance(spec, dict) or set(spec) != required:
             raise ValueError(f"plant_demography requires exactly {sorted(required)}")
         for key in rates:
             numeric(spec[key], key)
-        for key in ("microsites_per_cell",):
-            if type(spec[key]) is not int or not 1 <= spec[key] < 2**63:
-                raise ValueError(f"{key} must be a positive int64 integer")
-        numeric(spec["newborn_resource_fraction"], "newborn_resource_fraction")
-        if spec["newborn_resource_fraction"] > 1:
-            raise ValueError("newborn_resource_fraction must be in [0,1]")
 
     def validate_ecology(self):
         """Require explicit theoretical dose, nutritional and contact parameters."""

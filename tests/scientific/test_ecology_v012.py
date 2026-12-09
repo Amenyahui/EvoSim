@@ -1,4 +1,4 @@
-"""Analytic v0.1.12 scientific acceptance and independent saved-record checks."""
+"""Analytic v0.1.13 scientific acceptance and independent saved-record checks."""
 
 import copy
 from dataclasses import replace
@@ -357,7 +357,8 @@ def test_new_records_replay_independently_and_reject_rehashed_tampering():
                 - (row["resource_capacity"] - row["resource_after_feeding"])
                 * np.exp(-row["recovery_rate"])
             )
-            / row["resource_capacity"],
+            / row["resource_capacity"]
+            * row["density_phi"],
         )
     repeated = simulate(c)
     for table in ("events", "oviposition", "offspring", "gamete_transmissions"):

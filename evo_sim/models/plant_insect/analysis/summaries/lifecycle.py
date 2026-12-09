@@ -16,7 +16,7 @@ def prepare_diagnostics(batch):
     """Reuse stage-neutral trait/genetic summaries; add adult endpoints and larval resource shares."""
     from evo_sim.models.plant_insect.analysis.summaries.qtl import summarize as summarize_genetics
 
-    assert read_settings(batch.path)["version"] == "0.1.12"
+    assert read_settings(batch.path)["version"] == "0.1.13"
     assert batch.audit["genetically_audited_runs"] == len(batch.status)
     if batch.status.generation.lt(1).any():
         raise ValueError(
@@ -96,7 +96,7 @@ def prepare_diagnostics(batch):
 
 def summarize(batch):
     settings = read_settings(batch)
-    if settings.get("version") != "0.1.12":
+    if settings.get("version") != "0.1.13":
         raise ValueError("summarize_lifecycle requires the current adult/larval ledgers")
     status = pd.read_csv(batch / "data/run_status.csv")
     assert read_audit(batch)["runs"] == len(status)
@@ -207,7 +207,7 @@ def summarize_sensitivity(path):
 
     path = Path(path)
     settings = read_settings(path)
-    if settings.get("version") != "0.1.12":
+    if settings.get("version") != "0.1.13":
         raise ValueError("summarize_sensitivity requires the current model protocol")
     spec = settings["spec"]
     horizon = int(spec["base"]["generations"])
@@ -367,7 +367,9 @@ def summarize_sensitivity(path):
                     newborns = plant_population.N_offspring.sum()
                     n_plants = plant_population.N_start.sum()
                     retained = plant_population.N_retained.sum()
-                    losses = n_plants - retained
+                    survived = plant_population.N_survived_to_reproduce.sum()
+                    losses = n_plants - survived
+                    cohort_exits = n_plants - retained
                     eligible = plant_parents.loc[plant_parents.eligible_as_mother.eq(True)]
                     reproductive = eligible[eligible.has_mate.eq(True)]
                     positive_stock = plants.R > 0
@@ -379,9 +381,13 @@ def summarize_sensitivity(path):
                         plant_propagules=propagules,
                         plant_newborns=newborns,
                         plant_losses=losses,
+                        plant_survived_to_reproduce=survived,
+                        plant_survival_fraction=survived / n_plants if n_plants else np.nan,
                         plant_net_change=retained + newborns - n_plants,
-                        plant_cycle_losses=losses,
-                        plant_cycle_replacement_fraction=newborns / losses if losses else np.nan,
+                        plant_cycle_losses=cohort_exits,
+                        plant_cycle_replacement_fraction=newborns / cohort_exits
+                        if cohort_exits
+                        else np.nan,
                         plant_expected_propagules=plant_parents.expected_propagules.sum(),
                         plant_reproduction_active=True,
                         plant_reproductive_mothers=len(eligible),

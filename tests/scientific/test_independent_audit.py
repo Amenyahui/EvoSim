@@ -18,7 +18,7 @@ from tests.support import config, raises
 
 
 def test_audit_accepts_original_slim_source_key():
-    """Pre-migration v0.1.12 records retain their original script-source path."""
+    """Pre-migration v0.1.13 records retain their original script-source path."""
     result = simulate(config(generations=1))
     with TemporaryDirectory() as temporary:
         path = Path(temporary) / "run"
@@ -80,7 +80,6 @@ def fixture(**changes):
     )
     values.update(changes)
     c = config(**values)
-    c.plant_demography["microsites_per_cell"] = max(1, sum(c.plant_sizes))
     c.spatial.update(
         initial_plant_cells=[[0, 0]] * sum(c.plant_sizes) if sum(c.plant_sizes) else None,
         initial_insect_cells=[[0, 0]] * sum(c.insect_sizes) if sum(c.insect_sizes) else None,

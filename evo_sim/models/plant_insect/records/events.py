@@ -91,7 +91,6 @@ def generation_records(
         if plant_update.npropagules
         else np.empty(0, int)
     )
-    established_ids = dict(zip(plant_update.winners.tolist(), plant_births.pids.tolist()))
     for j, mother in enumerate(plant_update.propagule_mothers):
         new["plant_proposals"].append(
             dict(
@@ -102,11 +101,9 @@ def generation_records(
                 propagule_index=int(propagule_indices[j]),
                 cell_row=int(plant_update.proposal_cells[j, 0]),
                 cell_col=int(plant_update.proposal_cells[j, 1]),
-                established=bool(plant_update.proposal_sites[j] >= 0),
-                microsite=int(plant_update.proposal_sites[j])
-                if plant_update.proposal_sites[j] >= 0
-                else None,
-                offspring_id=int(established_ids[j]) if j in established_ids else None,
+                established=True,
+                microsite=None,
+                offspring_id=int(plant_births.pids[j]),
             )
         )
     egg_indices = (
@@ -245,6 +242,7 @@ def generation_records(
                 defense_cost=float(larvae.e["defense_cost"][i]),
                 voc_cost=float(larvae.e["voc_cost"][i]),
                 W_plant=float(plant_update.prows[i]["W_i"]),
+                density_phi=float(plant_update.phi[i]),
                 resource_capacity=float(larvae.maximum[i]),
                 resource_after_feeding=float(plant_update.post[i]),
                 tolerance_Z=float(plants.chemical_traits[i, 2]),
@@ -258,10 +256,8 @@ def generation_records(
                 resource_recovery=float(plant_update.recovered[i] - plant_update.post[i])
                 if plant_update.psurvived[i]
                 else None,
-                resource_next=float(plant_update.recovered[i])
-                if plant_update.psurvived[i]
-                else None,
-                microsite=int(plants.microsite[i]),
+                resource_next=None,
+                microsite=None,
                 reproduction_active=True,
                 cell_row=int(plants.cells[i, 0]),
                 cell_col=int(plants.cells[i, 1]),
@@ -305,7 +301,12 @@ def generation_records(
                     N_survived_to_reproduce=int(live[before.species == s].sum()),
                     N_offspring=sum(r["offspring_count_as_mother"] for r in par),
                     N_next=nxt,
-                    N_retained=int(live[before.species == s].sum()) if not k else 0,
+                    N_retained=0,
+                    density_phi=float(plant_update.phi[pl == s].mean())
+                    if not k and start
+                    else 1.0
+                    if k
+                    else np.nan,
                     N_propagules=sum(int(r["propagule_count"]) for r in par) if not k else None,
                     N_potential_eggs=sum(int(r["potential_egg_count"]) for r in par) if k else None,
                     update_applied=True,

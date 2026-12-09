@@ -24,7 +24,6 @@ from evo_sim.models.plant_insect.biology.insects.host_selection import (
 from evo_sim.models.plant_insect.biology.insects.sensory import choice_probabilities
 from evo_sim.models.plant_insect.biology.plants.defense import fecundity
 from evo_sim.models.plant_insect.biology.plants.demography import plant_resource_update
-from evo_sim.models.plant_insect.biology.spatial import establish_propagules
 from evo_sim.models.plant_insect.biology.traits import maternal_fecundity, scores
 from evo_sim.models.plant_insect.config.schema import config_payload
 from evo_sim.models.plant_insect.records.contributions import contributions
@@ -185,7 +184,7 @@ def plant_stage(pair, consumed, stock=None):
 
 
 def plant_realization(pair, stage):
-    """Shared Poisson quantiles, survival uniforms and finite vacant-site establishment."""
+    """Shared Poisson quantiles and survival uniforms; every new plant recruits."""
     mu = np.array([r["mu"] for r in stage])
     u = np.empty(3)
     u[0] = np.exp(-mu[:, 0]).mean()  # separates count 0 from count 1 for the target
@@ -212,13 +211,12 @@ def plant_realization(pair, stage):
             lp=c.resolved_demography()[0],
             rng={2: {0: [Stream(), Stream()]}, 3: {0: [Stream(), Stream()]}},
         )
-        counts, _, rows, _ = sample_parents(pop, "plant", data["survival"], data["F"], runtime, 0)
+        counts, _, rows, _ = sample_parents(
+            pop, "plant", data["survival"], data["F"], np.ones(len(pop)), runtime, 0
+        )
         mothers = np.repeat(np.arange(3), counts)
         assert counts[1] == 1 and counts[2] == 0 and counts[0] in (0, 1)
-        cells = np.ones((len(mothers), 2), int)  # adjacent vacant patch; at most two proposals
-        winners, _ = establish_propagules(cells, np.arange(3), c, np.random.default_rng(10))
-        assert len(winners) == len(mothers)
-        _, record = family(pair, branch, mothers[winners], np.ones(len(winners), bool))
+        _, record = family(pair, branch, mothers, np.ones(len(mothers), bool))
         record.update(
             expected_propagules=rows[0]["expected_propagules"],
             conditional_mean=rows[0]["conditional_mu"],
@@ -398,7 +396,9 @@ def test_catalog_i_counterfactual():
         runtime = SimpleNamespace(
             c=pair["c"], li=pair["c"].resolved_demography()[1], rng={3: {1: [EggStream()]}}
         )
-        counts, _, _, _ = sample_parents(adults, "insect", np.ones(len(adults)), factor, runtime, 1)
+        counts, _, _, _ = sample_parents(
+            adults, "insect", np.ones(len(adults)), factor, np.ones(len(adults)), runtime, 1
+        )
         eggs = int(counts.sum())
         # A fixed next-round host and common zero acceptance uniforms isolate
         # the delayed abundance path; chemistry never changes individual demand.

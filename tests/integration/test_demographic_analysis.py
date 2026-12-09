@@ -36,7 +36,7 @@ def test_demographic_design_preserves_baseline_and_single_factor_cases():
         ("recovery_double", "resource_recovery_rate", 2.0),
     ]:
         assert cases[case] == {"plant_demography": {field: demography[field] * factor}}
-    assert cases["newborn_half"] == {"plant_demography": {"newborn_resource_fraction": 0.5}}
+    assert cases["competition_radius_zero"] == {"spatial": {"competition_radius": 0}}
     assert cases["plants_only"] == {"insect_sizes": [0]}
     for overrides in cases.values():
         parameters = merge_config(design["parameters"], overrides)
@@ -81,7 +81,7 @@ def test_demographic_summary_separates_reference_deficit_from_size_and_counts_cy
         (root / "settings.json").write_text(
             json.dumps(
                 dict(
-                    version="0.1.12",
+                    version="0.1.13",
                     spec=dict(
                         base=parameters,
                         cases=[dict(name="baseline", overrides={})],
@@ -122,7 +122,8 @@ def test_demographic_summary_separates_reference_deficit_from_size_and_counts_cy
                         generation=generation,
                         kind="plant",
                         N_start=2 if generation == 0 else 1,
-                        N_retained=1,
+                        N_retained=0,
+                        N_survived_to_reproduce=1,
                         N_propagules=2 * generation,
                         N_offspring=generation,
                     ),
@@ -170,7 +171,7 @@ def test_demographic_summary_separates_reference_deficit_from_size_and_counts_cy
                 T=[0.0, 0.0, 5.0],
                 resource_after_feeding=[2.5, 0.0, 0.0],
                 resource_recovery=[3.75, 5.0, 5.0],
-                resource_next=[6.25, 5.0, 5.0],
+                resource_next=[np.nan] * 3,
                 defoliation=[0.0, 0.0, 1.0],
                 gamma=[1.0, 1.0, 0.5],
                 herbivore_load=[0, 0, 1],
@@ -197,10 +198,13 @@ def test_demographic_summary_separates_reference_deficit_from_size_and_counts_cy
         before, pulse = tables["diagnostics"].iloc[0], tables["diagnostics"].iloc[1]
         assert before.plant_resource_fraction == 0.125 and before.plant_defoliation_mean == 0
         assert before.plant_post_resource_deficit_mean == 0.875
-        assert before.plant_losses == before.plant_cycle_losses == 1
+        assert before.plant_losses == 1 and before.plant_cycle_losses == 2
+        assert before.plant_survival_fraction == 0.5 and before.plant_retention_fraction == 0
+        assert before.plant_resource_next_retained == 0
         assert before.plant_resource_limited_fraction == 0.0
         assert before.larval_q_saturated_fraction == 0.5 and before.larval_q_mean == 0.75
-        assert pulse.plant_cycle_losses == 0 and np.isnan(pulse.plant_cycle_replacement_fraction)
+        assert pulse.plant_losses == 0 and pulse.plant_cycle_losses == 1
+        assert pulse.plant_cycle_replacement_fraction == 1 and pulse.plant_survival_fraction == 1
         assert pulse.plant_reproductive_mothers == 1
         assert pulse.plant_resource_limited_fraction == 1.0
         assert before.eggs_rejected == 1 and before.eggs_without_candidates == 0

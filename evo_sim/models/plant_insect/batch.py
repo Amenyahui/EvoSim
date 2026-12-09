@@ -122,6 +122,9 @@ COLUMNS["events"] += " nutrition_survival toxicity_survival antinutrition_surviv
 COLUMNS["larvae"] = COLUMNS["events"]
 COLUMNS["oviposition"] += " contact_plant_ids contact_probabilities contact_accepted"
 COLUMNS["plants"] += " tolerance_Z recovery_rate resource_after_recovery"
+COLUMNS["plants"] += " density_phi"
+COLUMNS["parents"] += " phi_i"
+COLUMNS["populations"] += " density_phi"
 COLUMNS["plant_proposals"] = (
     "event_id reproduction_round offspring_generation maternal_id propagule_index cell_row cell_col "
     "established microsite offspring_id"

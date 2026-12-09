@@ -1,4 +1,4 @@
-"""Defense mechanisms; equations preserved from v0.1.12."""
+"""Defense mechanisms; equations preserved from v0.1.13."""
 
 import numpy as np
 

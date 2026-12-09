@@ -25,7 +25,7 @@ from .lifecycle_checks.feeding import (
 )
 from .lifecycle_checks.genetics import audit_children, read_genetics
 from .lifecycle_checks.population import audit_parents, audit_snapshot_summaries, check_population
-from .lifecycle_checks.resources import resource_shares, vector
+from .lifecycle_checks.resources import local_density, resource_shares, vector
 
 
 def audit_run_lifecycle(path, meta):
@@ -53,7 +53,7 @@ def audit_run_lifecycle(path, meta):
     spec, loci, catalog, mutations, mutation_lookup, phenotype = read_genetics(
         path, meta, c, tables
     )
-    rng, spatial_rng, shape, first, microsites = check_population(
+    rng, spatial_rng, shape, first = check_population(
         path, c, states, loci, catalog, phenotype, spec
     )
     tx = tables["gamete_transmissions"]
@@ -403,7 +403,8 @@ def audit_run_lifecycle(path, meta):
             "tolerance_recovery_rate"
         ] * chemical[:, 2] * (X / K)
         replenished = K - (K - post) * np.exp(-recovery_rate)
-        pcounts, ppools, psurvived = parents("plant", Sp, fp * replenished / K, np.ones(len(pids)))
+        phi = local_density(state, c)
+        pcounts, ppools, psurvived = parents("plant", Sp, fp * replenished / K, phi)
         proposal_mothers = np.repeat(np.arange(len(pids)), pcounts)
         proposal_indices = (
             np.concatenate([np.arange(n) for n in pcounts])
@@ -418,24 +419,10 @@ def audit_run_lifecycle(path, meta):
                 size=(len(proposal_mothers), 2),
             )
         ) % shape
-        occupied = set(map(int, state["plant_microsite"][psurvived]))
-        proposal_sites = np.full(len(proposal_mothers), -1, int)
-        for i in rng[9, 0, 0].permutation(len(proposal_mothers)):
-            cell = proposal_cells[i]
-            start = int(cell[0] * shape[1] + cell[1]) * microsites
-            vacancy = next(
-                (slot for slot in range(start, start + microsites) if slot not in occupied), None
-            )
-            if vacancy is not None:
-                proposal_sites[i] = vacancy
-                occupied.add(vacancy)
-        established = np.flatnonzero(proposal_sites >= 0)
-        pm = proposal_mothers[established]
+        pm = proposal_mothers
         pf = np.array([rng[5, 0, int(pl[m])].choice(ppools[m]) for m in pm], int)
         _, pchildren = children("plant", pm, pf)
-        child_pcells = proposal_cells[established]
-        child_sites = proposal_sites[established]
-        child_ids = dict(zip(established, pchildren.offspring_id))
+        child_pcells = proposal_cells
         for i, mother in enumerate(proposal_mothers):
             add(
                 "plant_proposals",
@@ -444,9 +431,9 @@ def audit_run_lifecycle(path, meta):
                 offspring_generation=t + 1,
                 cell_row=int(proposal_cells[i, 0]),
                 cell_col=int(proposal_cells[i, 1]),
-                established=bool(proposal_sites[i] >= 0),
-                microsite=int(proposal_sites[i]) if proposal_sites[i] >= 0 else None,
-                offspring_id=int(child_ids[i]) if i in child_ids else None,
+                established=True,
+                microsite=None,
+                offspring_id=int(pchildren.iloc[i].offspring_id),
             )
         recovery = replenished - post
         live_masks["plant"] = np.ones(len(pchildren), bool)
@@ -465,7 +452,8 @@ def audit_run_lifecycle(path, meta):
                 V_emit_mean=V[i].mean(),
                 defense_cost=c.plant_cost * D[i].sum(),
                 voc_cost=c.voc_cost * chemical[i, 3:5].sum(),
-                W_plant=Sp[i] * fp[i] * replenished[i] / K[i],
+                W_plant=Sp[i] * (fp[i] * replenished[i] / K[i]) * phi[i],
+                density_phi=phi[i],
                 resource_capacity=K[i],
                 resource_after_feeding=post[i],
                 tolerance_Z=chemical[i, 2],
@@ -475,8 +463,8 @@ def audit_run_lifecycle(path, meta):
                 survival_probability=Sp[i],
                 survived=bool(psurvived[i]),
                 resource_recovery=recovery[i] if psurvived[i] else None,
-                resource_next=replenished[i] if psurvived[i] else None,
-                microsite=int(state["plant_microsite"][i]),
+                resource_next=None,
+                microsite=None,
                 reproduction_active=True,
                 cell_row=int(pcells[i, 0]),
                 cell_col=int(pcells[i, 1]),
@@ -506,39 +494,19 @@ def audit_run_lifecycle(path, meta):
                 )
             nxt = states[t + 1]
             rows = child_rows[kind]
-            retained = np.flatnonzero(psurvived) if k == 0 else np.empty(0, int)
+            assert not np.intersect1d(nxt[kind + "_ids"], ids).size, "parents entered next cohort"
             for suffix, newborn_values in (
                 ("_ids", rows.offspring_id.to_numpy()[survivor]),
                 ("_species", labels[mm][survivor]),
                 ("_genotypes", birth_genotypes[kind][survivor]),
                 ("_cells", adult_cells if k else child_pcells),
             ):
-                wanted = (
-                    newborn_values
-                    if k
-                    else np.concatenate((state[kind + suffix][retained], newborn_values))
-                )
-                np.testing.assert_array_equal(nxt[kind + suffix], wanted)
+                np.testing.assert_array_equal(nxt[kind + suffix], newborn_values)
             if k == 0:
-                np.testing.assert_array_equal(
-                    nxt["plant_microsite"],
-                    np.concatenate((state["plant_microsite"][retained], child_sites)),
-                )
                 close(
                     nxt["plant_resource"],
-                    np.concatenate(
-                        (
-                            replenished[retained],
-                            vector(c.resource_capacity, labels[mm], "P")
-                            * spec_plant["newborn_resource_fraction"],
-                        )
-                    ),
-                    "next plant stock",
-                )
-                close(
-                    nxt["plant_chemical_traits"][: len(retained)],
-                    chemical[retained],
-                    "retained chemical traits",
+                    vector(c.resource_capacity, labels[mm], "P"),
+                    "new cohort reference stock",
                 )
             if k:
                 for name, values in (
@@ -575,7 +543,7 @@ def audit_run_lifecycle(path, meta):
                     assert np.isclose(weights[selected].sum(), born) and np.isclose(
                         recruited[selected].sum(), recruited_next
                     )
-                n_retained = int(live_parents[selected].sum()) if k == 0 else 0
+                n_retained = 0
                 n_next = recruited_next + n_retained
                 if n == 0:
                     first_extinct.setdefault(name, t)
@@ -595,6 +563,11 @@ def audit_run_lifecycle(path, meta):
                     if k
                     else float(X[pl == s].sum()),
                     N_retained=n_retained,
+                    density_phi=float(phi[selected].mean())
+                    if not k and n
+                    else 1.0
+                    if k
+                    else np.nan,
                     N_propagules=int(pcounts[selected].sum()) if k == 0 else None,
                 )
                 if k:
