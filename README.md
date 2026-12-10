@@ -6,17 +6,16 @@
 
 要求 Python ≥3.10、SLiM 5.2。SLiM通过 PATH、`EVOSIM_SLIM` 或配置指定，缺失或失败时停止。默认Runner、example.py与命令行示例共用当前多虫理论配置。
 
-SLiM 5.2可按[官方安装说明](https://github.com/MesserLab/SLiM/blob/v5.2/README.md)从conda-forge安装。项目根目录运行：
+在项目根目录安装 Python 依赖，再按下列步骤配置 SLiM 5.2。SLiM 也可按[官方安装说明](https://github.com/MesserLab/SLiM/blob/v5.2/README.md)配置。
 
 ```powershell
-python -m pip install -e ".[dev]"
+python -m pip install -r requirements.txt
 conda create --prefix ./codex/slim_runtime --override-channels -c conda-forge slim=5.2 -y
 & ./codex/slim_runtime/Library/bin/slim.exe -v
 $env:EVOSIM_SLIM = (Resolve-Path ./codex/slim_runtime/Library/bin/slim.exe).Path
-python -m tests
 ```
 
-运行时不随Python包发布；测试会先核实SLiM存在。`audit`默认检查账本完整性，科研运行验收须加示例中的成功状态和最小转移数要求。
+配置完成后，在项目根目录直接用 `python -m evo_sim` 运行默认方案。`audit`默认检查账本完整性，科研运行验收须加示例中的成功状态和最小转移数要求。
 
 ```powershell
 python -m evo_sim --config evo_sim/models/plant_insect/configs/current.yaml --out codex/validation/resource_example

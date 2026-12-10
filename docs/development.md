@@ -6,10 +6,11 @@
 
 ## 环境与命令
 
-Python >= 3.10；Python 依赖和开发依赖由 `pyproject.toml` 定义：
+使用 Python 3.10 或更新版本，在项目根目录安装运行依赖和 Ruff，然后执行检查。
 
 ```powershell
-python -m pip install -e ".[dev]"
+python -m pip install -r requirements.txt
+python -m pip install "ruff>=0.9"
 python -m ruff check evo_sim tests example.py
 python -m ruff format --check evo_sim tests example.py
 python -m tests

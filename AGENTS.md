@@ -777,7 +777,8 @@ python -m tests
 Install development dependencies if necessary:
 
 ```bash
-python -m pip install -e ".[dev]"
+python -m pip install -r requirements.txt
+python -m pip install "ruff>=0.9"
 ```
 
 Do not claim a test passed unless it was actually executed.
