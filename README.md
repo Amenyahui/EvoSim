@@ -19,10 +19,14 @@ python -m tests
 运行时不随Python包发布；测试会先核实SLiM存在。`audit`默认检查账本完整性，科研运行验收须加示例中的成功状态和最小转移数要求。
 
 ```powershell
-python -m evo_sim --config evo_sim/models/plant_insect/configs/current.yaml --out codex/validation/resource_example
+python -m evo_sim --scenario current --out codex/validation/resource_example
 python -m evo_sim.models.plant_insect.audit --input codex/validation/resource_example --require-success --min-transitions 1
 python -m evo_sim.models.plant_insect.analysis.plot_diagnostics --input codex/validation/resource_example --sensitivity
 ```
+
+模拟参数、原始来源、批次方案和谱系阈值统一在[主 YAML](evo_sim/models/plant_insect/config.yaml)。
+通过 `--scenario <方案名>` 选择 `scenarios` 中的条目，省略时使用 `default_scenario`。Python 入口使用 `get_runner(scenario="current")`。
+v0.1.14 的 `pieris_brassicae_oenin` 方案含公开实验的拒食拟合，缺少模型浓度换算和配对招募数据，补齐标定前无法运行。
 
 默认入口使用10种初始化学类型，每型20株，共200株；10×10周期格、无建立位点硬上限，H1初始200只。局部竞争半径1，同组/异组系数为0.02/0.005。指定输出目录须不存在；省略 `--out` 默认放入 `codex/validation/v<version>/run<N>`。正式科研实验须由用户明确安排并显式指定 `--out results/...`。
 

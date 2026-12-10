@@ -11,14 +11,13 @@ from evo_sim.models.plant_insect.config.loader import read_config
 
 def main():
     parser = argparse.ArgumentParser(description="Zero-generation resource and density diagnosis")
-    parser.add_argument(
-        "--config",
-        type=Path,
-        default=Path(__file__).resolve().parents[1] / "configs/initial_conditions.yaml",
-    )
+    parser.add_argument("--scenario", default="initial_conditions")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    config = read_config(args.config)
+    try:
+        config = read_config(args.scenario)
+    except ValueError as error:
+        parser.error(str(error))
     generations = config["simulation_metadata"]["num_steps_per_episode"]
     if generations != 0 or any(
         case["overrides"].get("generations", generations) != 0 for case in config["batch"]["cases"]

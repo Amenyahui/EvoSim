@@ -85,12 +85,8 @@ def test_independent_audit_rejects_density_retention_and_moment_tampering():
         raises(lambda: audit_run(path))
 
 
-def test_competition_csv_requires_complete_nonnegative_pairs():
-    path = (
-        Path(__file__).resolve().parents[2]
-        / "evo_sim/models/plant_insect/configs/current_base.yaml"
-    )
-    base = read_config(path)
+def test_competition_requires_complete_nonnegative_pairs():
+    base = read_config("current_base")
     c = config()
     del c.plant_competition_alpha["P1"]["P2"]
     raises(c.validate)

@@ -34,7 +34,7 @@ audit/lifecycle_checks独立重建，analysis使用新版本语义。植物阶�
 ```text
 evo_sim/core/                     通用调度、文件写入与计算保护异常
 evo_sim/models/plant_insect/
-    config/                      schema、YAML 入口、CSV 加载
+    config/                      参数验证与主 YAML 加载
     biology/                     群落数组、共享性状、空间
         genetics/                QTL 状态与原生 SLiM 脚本/传输
         plants/                  化学读出、表达成本、资源与存活
@@ -72,7 +72,7 @@ update_plants → reproduce_plants → recruit`。阶段用简单 dataclass 显�
 `summaries/lifecycle.py` 读取已审计账本并汇总有限期限结局、资源耗尽与繁殖失败原因；
 `summaries/qtl.py` 读取遗传汇总和 D/I 快照，以个体数加权分解类型内与类型间方差。
 两者不改变模拟状态、不重新计算生物输出，保留原始记录与既有汇总列。
-`configs/review_diagnostics.yaml` 是独立实验配置，默认入口和科学协议仍为 v0.1.11。
+`review_diagnostics` 是主 YAML 中的长程实验方案。
 
 ## 原始模块地图（迁移前）
 
@@ -83,8 +83,8 @@ update_plants → reproduce_plants → recruit`。阶段用简单 dataclass 显�
 | `evo_sim/core/` | YAML 合并、注册、调度、状态更新、原子写入、源码摘要 | 保持模型无关；已有 `helpers.py` 暂不因名字单独迁移 |
 | `simulator.py`、`batch.py`、`main.py` | 注册模型、增量执行、批次与持久化、入口 | 保持入口与运行语义 |
 | `helpers/config.py`（407 行） | 参数 dataclass、域验证、序列化，并延迟调用生物配置验证 | `config/schema.py`，保留延迟导入避免环 |
-| `helpers/inputs.py`（221 行） | YAML 入口、CSV 解析、指纹、替换及合并规则 | 分为 `config/loader.py` 与 `config/input_loader.py` |
-| `configs/*.yaml`、`config.yaml`、`inputs/current/*.csv` | 当前协议配置及输入 | 保留原内容与相对路径；`config.yaml` 仍是便捷 API 的入口 |
+| `helpers/inputs.py`（221 行） | YAML 入口、CSV 解析、指纹、替换及合并规则 | 当前由 `config/loader.py` 解析主 YAML |
+| `config.yaml`、`inputs/current/*.csv` | 运行参数与原始表格 | 运行只读取主 YAML，源表路径和摘要用于复核 |
 | `helpers/agents.py` | 植物、昆虫和群落 dataclass、数组转换与快照 | `biology/agents.py` |
 | `helpers/genetics.py`（554 行） | QTL 输入验证、等位目录、创始抽样、表型、SLiM 传递、遗传汇总 | `biology/genetics/qtl.py` 起步；仅在职责可独立时继续拆分 |
 | `helpers/slim_backend.py`、`slim_reproduction.slim` | 引擎发现、输入传输、原生交配及输出验证 | 一起迁入 `biology/genetics/`；修正源码目录层级对应的本地引擎查找路径 |
@@ -102,7 +102,7 @@ update_plants → reproduce_plants → recruit`。阶段用简单 dataclass 显�
 | `analysis/common.py`、`lineage_observations.py` | 只读批次接口、机会基线和祖源分析 | 保持职责；祖源函数较长但没有证据表明须立即拆分 |
 | `analysis/summarize_*.py` | 生命周期、谱系与 QTL 汇总 | `analysis/summaries/`；旧命令使用薄兼容入口 |
 | `analysis/plot_diagnostics.py`（1174 行） | A–H 与敏感性绘图 | `analysis/plots/diagnostics.py`；暂不按图逐一碎片化 |
-| `analysis/diagnose_initial_conditions.py`、`lineages.yaml` | 初始条件批次诊断、谱系分析配置 | 保留入口与配置路径 |
+| `analysis/diagnose_initial_conditions.py`、`analysis/summaries/lineages.py` | 初始条件批次诊断、谱系分析 | 分别读取主 YAML 的方案和谱系阈值 |
 | `tests/test_*.py`（26 个模块） | 单函数、跨模块、科学边界、完整运行与绘图混合 | 按测试目的渐进归类；保留所有仍检查当前机制的测试 |
 | `tests/support.py`、`fixtures/`、`__main__.py` | 共用配置、断言、连锁图、完整测试入口 | 保持 `python -m tests`；归类时改为递归发现，避免漏跑 |
 

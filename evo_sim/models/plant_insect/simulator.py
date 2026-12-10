@@ -1,7 +1,6 @@
 """Plant–insect model registration and episode lifecycle."""
 
 from copy import deepcopy
-from pathlib import Path
 
 from evo_sim.core.registry import Registry
 from evo_sim.core.runner import ComputationalLimit, Runner
@@ -9,8 +8,6 @@ from evo_sim.models.plant_insect.config.loader import read_config
 from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS, config_payload
 from evo_sim.models.plant_insect.simulation.lifecycle import AdvanceGeneration
 from evo_sim.models.plant_insect.simulation.runtime import fail, finalize, initialize_community
-
-MODEL_DIR = Path(__file__).resolve().parent
 
 
 def get_registry():
@@ -51,11 +48,11 @@ class PlantInsectRunner(Runner):
         return self.state
 
 
-def get_runner(config_path=None, *, config=None):
-    if config is not None and config_path is not None:
-        raise ValueError("Provide config or config_path, not both")
+def get_runner(scenario=None, *, config=None):
+    if config is not None and scenario is not None:
+        raise ValueError("Provide config or scenario")
     if config is None:
-        config = read_config(config_path or MODEL_DIR / "configs/current.yaml")
+        config = read_config(scenario)
     if config["parameters"].get("model_version") not in MODEL_PROTOCOLS:
         raise ValueError(
             "Only model protocols 0.1.13 and 0.1.14 execute; use the frozen history for old protocols"
@@ -76,11 +73,9 @@ def get_runner(config_path=None, *, config=None):
 
 def simulate(c, initial=None, *, runtime_config=None, record_sink=None):
     """Convenience API; every generation executes the configured substeps."""
-    config = (
-        deepcopy(runtime_config)
-        if runtime_config is not None
-        else read_config(MODEL_DIR / "config.yaml")
-    )
+    config = deepcopy(runtime_config) if runtime_config is not None else read_config()
+    if runtime_config is None:
+        config.pop("input_sources", None)
     config["parameters"] = config_payload(c)
     config["parameters"].pop("generations", None)
     config["simulation_metadata"]["num_steps_per_episode"] = c.generations

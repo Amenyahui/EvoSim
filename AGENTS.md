@@ -168,11 +168,9 @@ EvoSim/
 │           ├── config/
 │           │   ├── __init__.py
 │           │   ├── loader.py
-│           │   ├── schema.py
-│           │   └── input_loader.py
+│           │   └── schema.py
 │           │
-│           ├── configs/
-│           │   └── *.yaml
+│           ├── config.yaml
 │           │
 │           ├── inputs/
 │           │   └── current/
@@ -330,7 +328,9 @@ Responsible for:
 
 Do not implement biological equations here.
 
-Keep experiment configurations in `configs/` and biological input data in `inputs/`.
+Keep model parameters, provenance and named experiment scenarios in `config.yaml`.
+Preserve the historical source tables under `inputs/` for provenance.
+Runtime configuration comes from the main YAML.
 
 ## 4.3 biology/
 

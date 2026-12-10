@@ -1,6 +1,5 @@
 """Mechanism reference and the scientific limits of resource and choice closures."""
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -10,10 +9,7 @@ from evo_sim.models.plant_insect.biology import spatial
 from evo_sim.models.plant_insect.biology import traits as modules
 from evo_sim.models.plant_insect.biology.insects import sensory as _sensory
 
-CONFIG = (
-    Path(__file__).resolve().parents[2]
-    / "evo_sim/models/plant_insect/configs/current_single_ancestor.yaml"
-)
+CONFIG = "current_single_ancestor"
 
 
 def reference_config():

@@ -150,7 +150,7 @@ if __name__ == "__main__":
 def test_long_run_inherits_cases():
     from evo_sim.models.plant_insect.config.loader import read_config
 
-    c = read_config(ROOT / "evo_sim/models/plant_insect/configs/current_200gen.yaml")
+    c = read_config("current_200gen")
     assert c["batch"]["replicates"] == 4
     assert [x["name"] for x in c["batch"]["cases"]] == ["ten_types", "ten_types_no_insects"]
     assert c["parameters"]["resource_capacity"] == {f"P{i}": 10.0 for i in range(1, 11)}

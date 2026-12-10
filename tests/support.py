@@ -1,14 +1,10 @@
 import copy
-from pathlib import Path
 
 from evo_sim.models.plant_insect import Config, get_runner
 
 
 def base_runner():
-    return get_runner(
-        Path(__file__).resolve().parents[1]
-        / "evo_sim/models/plant_insect/configs/current_base.yaml"
-    )
+    return get_runner("current_base")
 
 
 def config(**changes):

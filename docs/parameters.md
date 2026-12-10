@@ -4,18 +4,19 @@
 方程、适用范围见[模型](model.md)，本次科学修改理由见[非重叠世代设计](nonoverlapping_generations.md)。
 v0.1.12 的化学、遗传、识别、摄入和耐受参数保持，旧版本完整保存在冻结源码中。
 原0.1.11逐字段表及文档完整保存于Git提交fd9ba73和冻结源码包；当前[参数清单](parameter_inventory.csv)
-从当前默认配置展开，包含新参数、单位、来源、证据地位和完整输入CSV的哈希；
-其他配置的差异以各YAML及其继承关系为准。
+从当前默认方案展开，包含参数、单位、来源、证据地位和源表哈希。
+所有方案、共享模型参数、来源及分析阈值都集中在[主 YAML](../evo_sim/models/plant_insect/config.yaml)。
+运行时从 `scenarios` 选择方案，`extends` 引用同一文件内的父方案。
 
 ## 输入与遗传
 
-默认 `configs/current.yaml`：十植物类型各20株、200只H1、五轮、有虫与无虫各4重复，
-双方突变关闭；`current_base.yaml`保留启用突变与关闭突变的对照；
-`review_diagnostics.yaml`是300轮独立设计，配置存在不表示已运行。
+默认方案 `current` 有十种植物类型各20株、200只H1、五轮，有虫与无虫各4重复，双方突变关闭。
+`current_base` 保留启用与关闭突变的对照，`review_diagnostics` 是300轮设计。
 
-输入CSV位于 `inputs/current/`。植物顺序PSM1/PSM2/Z/VOC1/VOC2（5维），
-昆虫顺序EI1/EI2/muI1/muI2/EA1/EA2/muA1/muA2/G1raw/G2raw（10维）。
-CSV effect/target/mutation_mean/mutation_sd均有10列，植物只填前5列，其余留空。
+物种、竞争系数、QTL 位点、等位效应、创始频率和参考性状均直接写入 YAML。
+`input_sources` 中的仓库相对路径和按 LF 换行计算的 SHA-256 用于追溯 `inputs/current/` 的原始表格。
+植物坐标顺序为PSM1/PSM2/Z/VOC1/VOC2（5维），
+昆虫顺序为EI1/EI2/muI1/muI2/EA1/EA2/muA1/muA2/G1raw/G2raw（10维）。
 原位点ID `plant_x_N_*`、`plant_x_S_*`、`plant_x_V_*`分别作用PSM1、PSM2、VOC2，
 沿用ID不代表旧三轴映射；新增Z、VOC1及G位点有明确名称。
 默认每轴2QTL、同轴0/10cM、轴间独立；targets可包含多个轴，不强制遗传相关。
@@ -68,7 +69,7 @@ oenin（锦葵色素-3-O-葡萄糖苷氯化物）。每组 9 只。干物质摄�
 | 模型 PSM 轴、模型单位下的 EC50 | 待标定 | 缺少 oenin 的 mM 浓度与模型坐标的对应关系 |
 | 招募半效摄入比例、斜率、上限及来源 | 待标定 | 缺少匹配虫群的实际摄入和按期羽化配对数据 |
 
-在 [oenin 参数配置](../evo_sim/models/plant_insect/configs/calibration/pieris_brassicae_oenin.yaml) 中，
+在[主 YAML](../evo_sim/models/plant_insect/config.yaml) 的 `pieris_brassicae_oenin` 方案中，
 实验拟合值使用原单位记录。运行时由 YAML 的 `parameters.chemical_processing.feeding_response`
 提供取食与招募参数。原始观测和拟合结果 CSV 用于复核，模拟与独立审计均从配置读取参数。
 

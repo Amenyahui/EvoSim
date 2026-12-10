@@ -18,10 +18,7 @@ from evo_sim.models.plant_insect.biology.insects import sensory as _sensory
 from tests.scientific.test_independent_audit import reject_rehashed_tampering
 from tests.support import raises
 
-CONFIG = (
-    Path(__file__).resolve().parents[2]
-    / "evo_sim/models/plant_insect/configs/current_single_ancestor.yaml"
-)
+CONFIG = "current_single_ancestor"
 
 
 def module_config(**changes):
@@ -144,7 +141,7 @@ def test_v017_current_contract_rejects_removed_settlement_and_preserves_formal_d
         old.functional_modules["adult_settlement_enabled"] = removed_value
         raises(old.validate)
         raises(lambda: simulate(old))
-    loaded = get_runner(CONFIG.with_name("current_200gen.yaml")).config
+    loaded = get_runner("current_200gen").config
     assert loaded["simulation_metadata"]["num_steps_per_episode"] == 200
     assert loaded["batch"]["replicates"] == 4
     base = loaded["parameters"]

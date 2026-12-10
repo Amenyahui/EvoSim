@@ -1,35 +1,20 @@
+# EvoSim model parameters and experiment designs.
+# Scenarios override the shared settings and can extend another named scenario.
+# input_sources record the original table paths and SHA-256 digests with LF newlines.
+# Null calibration fields are deliberately unset. See docs/parameters.md.
+default_scenario: current
 simulation_metadata:
   device: cpu
   calibration: false
-  num_steps_per_episode: 3
   num_substeps_per_step: 1
 state:
   initialization_function:
     generator: initialize_community
   agents:
     plants:
-      properties:
-      - ids
-      - species
-      - defense
-      - voc_trait
-      - chemical_traits
-      - cells
-      - genotypes
-      - resource
-      - microsite
+      properties: [ids, species, defense, voc_trait, chemical_traits, cells, genotypes, resource, microsite]
     insects:
-      properties:
-      - ids
-      - species
-      - resistance
-      - preference
-      - sex
-      - cells
-      - genotypes
-      - birth_host_id
-      - birth_host_species
-      - adult_cohort
+      properties: [ids, species, resistance, preference, sex, cells, genotypes, birth_host_id, birth_host_species, adult_cohort]
 substeps:
   '0':
     name: resource_coupled_plants_larval_recruitment
@@ -41,9 +26,2621 @@ substeps:
           runtime: environment/runtime
           agents: agents
           terminated: terminated
-        output_variables:
-        - agents
-        - terminated
+        output_variables: [agents, terminated]
         arguments:
           fixed: {}
-parameters: {}
+parameters:
+  insect_pop: null
+  n: 2
+  record_every: 1
+  plant_cost: 0.125
+  insect_cost: 0.125
+  sI0: 0.0
+  candidate_size: 8
+  olfaction_mode: template
+  shuffle_voc: false
+  mapping: independent_psm_voc
+  B: null
+  weights: [0.5, 0.5]
+  sigma: 0.2
+  b: 1.0
+  tau: 1.0
+  outside_utility: 0.0
+  unmatched_insect_fitness: 0.0
+  rho_voc: null
+  voc_bounds: null
+  voc_cost: 0.05
+  choice_mode: outside
+  insect_life_history: adult_oviposition_larval_feeding
+  resource_unit: normalized_edible_dry_biomass
+  demand_unit: normalized_edible_dry_biomass
+  feeding_window: one_generation_larval_feeding
+  demand_window: one_generation_larval_feeding
+  model_version: 0.1.13
+  life_history: nonoverlapping_plants_larval_insects
+  demography:
+    plant_survival: bernoulli
+    insect_survival: bernoulli
+    offspring_distribution_given_survival: poisson
+    plant_density_stage: local_maternal_fecundity
+    insect_independent_density_factor: false
+    immigration: false
+    seed_bank: false
+    plant_overlapping_generations: false
+    insect_overlapping_generations: false
+  illustrative_only: true
+  study_site: theoretical periodic 10x10 habitat patches; no empirical cell length
+  max_individuals_safety: 5000
+  parameter_provenance:
+    resources:
+      kind: theoretical_placeholder
+    inherited_ecology:
+      kind: theoretical_placeholder
+      source: docs/model.md; theoretical resource and chemistry reference, not empirically calibrated
+    plant_demography:
+      kind: theoretical_placeholder
+      source: Theoretical within-generation survival, damage-induced tolerance recovery and reproduction; no parent or stock retention. Rates
+        unchanged; not empirically calibrated.
+    insect_offspring_lambda:
+      H1:
+        kind: theoretical_placeholder
+  record_observations: true
+  spatial:
+    grid_shape: [10, 10]
+    boundary: periodic
+    search_radius: 2
+    plant_dispersal_radius: 1
+    insect_dispersal_radius: 1
+    initial_plant_cells: null
+    initial_insect_cells: null
+    competition_radius: 1
+  genetics:
+    phenotype_map:
+      effect_scale: 0.5
+      bounds: [0.0, 1.0]
+    mode: sexual_qtl
+    schema_version: slim-qtl-6
+    slim:
+      executable: slim
+      timeout_seconds: 120
+    ploidy: 2
+    inheritance: biparental_meiosis
+    background:
+      plant: [0.0, 0.0, 0.0, 0.0, 0.0]
+      insect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    max_alleles_safety: 100000
+    max_genotype_values_safety: 4000000
+    provenance:
+      mapping:
+        source_kind: theoretical_placeholder
+        description: Five plant coordinates PSM1, PSM2, Z, VOC1, VOC2; ten insect coordinates including two signed contact responses. Pleiotropic
+          QTL targets permitted, no imposed correlation. Theoretical mapping.
+      mutation:
+        source_kind: theoretical_placeholder
+        description: Independent per-copy per-locus per-generation probability 0.01; normal SD 0.02 in declared coordinate; distinct from legacy
+          trait rates.
+      founders:
+        source_kind: theoretical_placeholder
+      limits:
+        source_kind: implementation_choice
+        description: Conservative allele reservation and retained genotype scalar count; computational stops, not ecological caps.
+      genome_map:
+        source_kind: theoretical_placeholder
+        description: Two QTLs per axis spaced 10 cM on the same abstract linkage group; groups are independent.
+    recombination_model: slim_haldane_marker_map
+    loci:
+    - locus_id: plant_x_N_1
+      organism: plant
+      functional_module: x_N
+      targets: [0]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.02, 0.0, 0.0, 0.0, 0.0]
+      chromosome_id: plant_LG01
+      position_cM: 0.0
+    - locus_id: plant_x_N_2
+      organism: plant
+      functional_module: x_N
+      targets: [0]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.02, 0.0, 0.0, 0.0, 0.0]
+      chromosome_id: plant_LG01
+      position_cM: 10.0
+    - locus_id: plant_x_S_1
+      organism: plant
+      functional_module: x_S
+      targets: [1]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.02, 0.0, 0.0, 0.0]
+      chromosome_id: plant_LG02
+      position_cM: 0.0
+    - locus_id: plant_x_S_2
+      organism: plant
+      functional_module: x_S
+      targets: [1]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.02, 0.0, 0.0, 0.0]
+      chromosome_id: plant_LG02
+      position_cM: 10.0
+    - locus_id: plant_x_V_1
+      organism: plant
+      functional_module: x_V
+      targets: [4]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.0, 0.02]
+      chromosome_id: plant_LG03
+      position_cM: 0.0
+    - locus_id: plant_x_V_2
+      organism: plant
+      functional_module: x_V
+      targets: [4]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.0, 0.02]
+      chromosome_id: plant_LG03
+      position_cM: 10.0
+    - locus_id: insect_met_E1_1
+      organism: insect
+      functional_module: met_E1
+      targets: [0]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      chromosome_id: insect_LG01
+      position_cM: 0.0
+    - locus_id: insect_met_E1_2
+      organism: insect
+      functional_module: met_E1
+      targets: [0]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      chromosome_id: insect_LG01
+      position_cM: 10.0
+    - locus_id: insect_met_E2_1
+      organism: insect
+      functional_module: met_E2
+      targets: [1]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      chromosome_id: insect_LG02
+      position_cM: 0.0
+    - locus_id: insect_met_E2_2
+      organism: insect
+      functional_module: met_E2
+      targets: [1]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      chromosome_id: insect_LG02
+      position_cM: 10.0
+    - locus_id: insect_met_mu1_1
+      organism: insect
+      functional_module: met_mu1
+      targets: [2]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      chromosome_id: insect_LG03
+      position_cM: 0.0
+    - locus_id: insect_met_mu1_2
+      organism: insect
+      functional_module: met_mu1
+      targets: [2]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      chromosome_id: insect_LG03
+      position_cM: 10.0
+    - locus_id: insect_met_mu2_1
+      organism: insect
+      functional_module: met_mu2
+      targets: [3]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      chromosome_id: insect_LG04
+      position_cM: 0.0
+    - locus_id: insect_met_mu2_2
+      organism: insect
+      functional_module: met_mu2
+      targets: [3]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      chromosome_id: insect_LG04
+      position_cM: 10.0
+    - locus_id: insect_sense_E1_1
+      organism: insect
+      functional_module: sense_E1
+      targets: [4]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0]
+      chromosome_id: insect_LG05
+      position_cM: 0.0
+    - locus_id: insect_sense_E1_2
+      organism: insect
+      functional_module: sense_E1
+      targets: [4]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0]
+      chromosome_id: insect_LG05
+      position_cM: 10.0
+    - locus_id: insect_sense_E2_1
+      organism: insect
+      functional_module: sense_E2
+      targets: [5]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0, 0.0]
+      chromosome_id: insect_LG06
+      position_cM: 0.0
+    - locus_id: insect_sense_E2_2
+      organism: insect
+      functional_module: sense_E2
+      targets: [5]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0, 0.0]
+      chromosome_id: insect_LG06
+      position_cM: 10.0
+    - locus_id: insect_sense_mu1_1
+      organism: insect
+      functional_module: sense_mu1
+      targets: [6]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0]
+      chromosome_id: insect_LG07
+      position_cM: 0.0
+    - locus_id: insect_sense_mu1_2
+      organism: insect
+      functional_module: sense_mu1
+      targets: [6]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0]
+      chromosome_id: insect_LG07
+      position_cM: 10.0
+    - locus_id: insect_sense_mu2_1
+      organism: insect
+      functional_module: sense_mu2
+      targets: [7]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.0, 0.0]
+      chromosome_id: insect_LG08
+      position_cM: 0.0
+    - locus_id: insect_sense_mu2_2
+      organism: insect
+      functional_module: sense_mu2
+      targets: [7]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.0, 0.0]
+      chromosome_id: insect_LG08
+      position_cM: 10.0
+    - locus_id: plant_Z_1
+      organism: plant
+      functional_module: Z
+      targets: [2]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.02, 0.0, 0.0]
+      chromosome_id: plant_LG04
+      position_cM: 0.0
+    - locus_id: plant_Z_2
+      organism: plant
+      functional_module: Z
+      targets: [2]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.02, 0.0, 0.0]
+      chromosome_id: plant_LG04
+      position_cM: 10.0
+    - locus_id: plant_VOC1_1
+      organism: plant
+      functional_module: VOC1
+      targets: [3]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.02, 0.0]
+      chromosome_id: plant_LG05
+      position_cM: 0.0
+    - locus_id: plant_VOC1_2
+      organism: plant
+      functional_module: VOC1
+      targets: [3]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.02, 0.0]
+      chromosome_id: plant_LG05
+      position_cM: 10.0
+    - locus_id: insect_G1_1
+      organism: insect
+      functional_module: G1
+      targets: [8]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.0]
+      chromosome_id: insect_LG09
+      position_cM: 0.0
+    - locus_id: insect_G1_2
+      organism: insect
+      functional_module: G1
+      targets: [8]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.0]
+      chromosome_id: insect_LG09
+      position_cM: 10.0
+    - locus_id: insect_G2_1
+      organism: insect
+      functional_module: G2
+      targets: [9]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02]
+      chromosome_id: insect_LG10
+      position_cM: 0.0
+    - locus_id: insect_G2_2
+      organism: insect
+      functional_module: G2
+      targets: [9]
+      mutation_rate: 0.01
+      mutation_mean: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      mutation_sd: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02]
+      chromosome_id: insect_LG10
+      position_cM: 10.0
+  sexual_reproduction:
+    insect_mating_system: dioecious
+    insect_founder_female_probability: 0.5
+    insect_offspring_female_probability: 0.5
+    insect_mate_radius: 2
+    father_sampling: uniform_with_replacement
+    provenance:
+      source_kind: theoretical_placeholder
+      description: Insect outcrossing, equal sex probabilities, insect mate radius 2; exploratory demographic correction, not calibrated.
+  functional_modules:
+    chemical_features: [0.0, 1.0]
+    processing_width: 0.25
+    sensory_width: 0.25
+    processing_idle: 0.1
+    sensory_half: 0.2
+    sensory_valence: [1.0, -1.0]
+    sensory_cost: 0.05
+  plant_demography:
+    background_mortality_rate: 0.01005033585350145
+    defoliation_mortality_rate: 0.13862943611198905
+    resource_recovery_rate: 0.6931471805599453
+    tolerance_recovery_rate: 0.6931471805599453
+  chemical_processing:
+    dose_scale: [1.0, 1.0]
+    processing_scale: [1.0, 1.0]
+    toxicity_weights: [1.0, 1.0]
+    antinutrition_weights: [0.1, 0.1]
+    nutrition_exponent: 1.0
+    provenance:
+      kind: theoretical_placeholder
+      source: Abstract effective detoxification over one larval feeding window, aggregating metabolism, binding and excretion. Processed load
+        is assumed fully neutralized for residual toxicity; residual load carries toxicity, while antinutrition acts on total dose independently.
+        Not a P450/GST/UGT expression or enzyme-kinetic model; all coefficients empirically uncalibrated.
+  contact_response:
+    intercept: 0.0
+    slope: 1.0
+    provenance:
+      kind: theoretical_placeholder
+      source: Adult female contact response during oviposition; signed functional G weights are not specific GR gene expression. Logistic acceptance
+        is a simplified conditional behavioral probability after contact, not normalized across hosts; no larval G-mediated rejection. Coefficients
+        empirically uncalibrated.
+  max_feeding_demand:
+    H1: 1.0
+  insect_offspring_lambda:
+    H1: 4.0
+input_sources:
+  loci: {path: evo_sim/models/plant_insect/inputs/current/loci.csv, sha256: b22db01e0b8c888b55f27b4bd0d86f1e5a21c65e7073b40bb09d7bbffc9de1f4}
+
+# Experiment scenarios and batch interventions.
+scenarios:
+  current_base:
+    simulation_metadata:
+      num_steps_per_episode: 5
+    parameters:
+      seed: 20261021
+      parameter_provenance:
+        resources:
+          source: docs/model.md; theoretical resource and chemistry reference, not empirically calibrated
+        plant_offspring_lambda:
+          P1:
+            kind: theoretical_placeholder
+            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
+          P2:
+            kind: theoretical_placeholder
+            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
+        insect_offspring_lambda:
+          H1:
+            source: docs/model.md; lambda_egg=4 potential eggs per eligible female before host rejection and larval survival; v0.1.6 illustrative
+              example, not empirically calibrated
+        plant_competition_alpha:
+          P1:
+            P1:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P2:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+          P2:
+            P1:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P2:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+      genetics:
+        mutation_enabled:
+          plant: true
+          insect: true
+        provenance:
+          founders:
+            description: Preserved PSM and eight insect coordinate centers; new Z, VOC1 and raw G centers 0.5 with allele deviations +/-0.025.
+              Independent founder draws, not calibrated or optimized for coexistence.
+        alleles:
+        - {allele_id: 0, locus_id: plant_x_N_1, effect: [0.15, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 1, locus_id: plant_x_N_1, effect: [0.19999999999999998, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 2, locus_id: plant_x_N_2, effect: [0.15, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 3, locus_id: plant_x_N_2, effect: [0.19999999999999998, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 4, locus_id: plant_x_S_1, effect: [0.0, 0.25, 0.0, 0.0, 0.0]}
+        - {allele_id: 5, locus_id: plant_x_S_1, effect: [0.0, 0.30000000000000004, 0.0, 0.0, 0.0]}
+        - {allele_id: 6, locus_id: plant_x_S_2, effect: [0.0, 0.25, 0.0, 0.0, 0.0]}
+        - {allele_id: 7, locus_id: plant_x_S_2, effect: [0.0, 0.30000000000000004, 0.0, 0.0, 0.0]}
+        - {allele_id: 8, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.2]}
+        - {allele_id: 9, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.25]}
+        - {allele_id: 10, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.2]}
+        - {allele_id: 11, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.25]}
+        - {allele_id: 12, locus_id: insect_met_E1_1, effect: [0.16874164517473578, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 13, locus_id: insect_met_E1_1, effect: [0.21874164517473577, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 14, locus_id: insect_met_E1_2, effect: [0.16874164517473578, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 15, locus_id: insect_met_E1_2, effect: [0.21874164517473577, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 16, locus_id: insect_met_E2_1, effect: [0.0, 0.27992540977152736, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 17, locus_id: insect_met_E2_1, effect: [0.0, 0.3299254097715274, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 18, locus_id: insect_met_E2_2, effect: [0.0, 0.27992540977152736, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 19, locus_id: insect_met_E2_2, effect: [0.0, 0.3299254097715274, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 20, locus_id: insect_met_mu1_1, effect: [0.0, 0.0, 0.025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 21, locus_id: insect_met_mu1_1, effect: [0.0, 0.0, 0.07500000000000001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 22, locus_id: insect_met_mu1_2, effect: [0.0, 0.0, 0.025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 23, locus_id: insect_met_mu1_2, effect: [0.0, 0.0, 0.07500000000000001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 24, locus_id: insect_met_mu2_1, effect: [0.0, 0.0, 0.0, 0.425, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 25, locus_id: insect_met_mu2_1, effect: [0.0, 0.0, 0.0, 0.47500000000000003, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 26, locus_id: insect_met_mu2_2, effect: [0.0, 0.0, 0.0, 0.425, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 27, locus_id: insect_met_mu2_2, effect: [0.0, 0.0, 0.0, 0.47500000000000003, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 28, locus_id: insect_sense_E1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.375, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 29, locus_id: insect_sense_E1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.42500000000000004, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 30, locus_id: insect_sense_E1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.375, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 31, locus_id: insect_sense_E1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.42500000000000004, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 32, locus_id: insect_sense_E2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.375, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 33, locus_id: insect_sense_E2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.42500000000000004, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 34, locus_id: insect_sense_E2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.375, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 35, locus_id: insect_sense_E2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.42500000000000004, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 36, locus_id: insect_sense_mu1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.025, 0.0, 0.0, 0.0]}
+        - {allele_id: 37, locus_id: insect_sense_mu1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.07500000000000001, 0.0, 0.0, 0.0]}
+        - {allele_id: 38, locus_id: insect_sense_mu1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.025, 0.0, 0.0, 0.0]}
+        - {allele_id: 39, locus_id: insect_sense_mu1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.07500000000000001, 0.0, 0.0, 0.0]}
+        - {allele_id: 40, locus_id: insect_sense_mu2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.425, 0.0, 0.0]}
+        - {allele_id: 41, locus_id: insect_sense_mu2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.47500000000000003, 0.0, 0.0]}
+        - {allele_id: 42, locus_id: insect_sense_mu2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.425, 0.0, 0.0]}
+        - {allele_id: 43, locus_id: insect_sense_mu2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.47500000000000003, 0.0, 0.0]}
+        - {allele_id: 44, locus_id: plant_Z_1, effect: [0.0, 0.0, 0.225, 0.0, 0.0]}
+        - {allele_id: 45, locus_id: plant_Z_1, effect: [0.0, 0.0, 0.275, 0.0, 0.0]}
+        - {allele_id: 46, locus_id: plant_Z_2, effect: [0.0, 0.0, 0.225, 0.0, 0.0]}
+        - {allele_id: 47, locus_id: plant_Z_2, effect: [0.0, 0.0, 0.275, 0.0, 0.0]}
+        - {allele_id: 48, locus_id: plant_VOC1_1, effect: [0.0, 0.0, 0.0, 0.225, 0.0]}
+        - {allele_id: 49, locus_id: plant_VOC1_1, effect: [0.0, 0.0, 0.0, 0.275, 0.0]}
+        - {allele_id: 50, locus_id: plant_VOC1_2, effect: [0.0, 0.0, 0.0, 0.225, 0.0]}
+        - {allele_id: 51, locus_id: plant_VOC1_2, effect: [0.0, 0.0, 0.0, 0.275, 0.0]}
+        - {allele_id: 52, locus_id: insect_G1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.225, 0.0]}
+        - {allele_id: 53, locus_id: insect_G1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.275, 0.0]}
+        - {allele_id: 54, locus_id: insect_G1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.225, 0.0]}
+        - {allele_id: 55, locus_id: insect_G1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.275, 0.0]}
+        - {allele_id: 56, locus_id: insect_G2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.225]}
+        - {allele_id: 57, locus_id: insect_G2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.275]}
+        - {allele_id: 58, locus_id: insect_G2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.225]}
+        - {allele_id: 59, locus_id: insect_G2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.275]}
+        founder_frequencies:
+          P1:
+            plant_x_N_1:
+            - allele_id: 0
+              frequency: 0.5
+            - allele_id: 1
+              frequency: 0.5
+            plant_x_N_2:
+            - allele_id: 2
+              frequency: 0.5
+            - allele_id: 3
+              frequency: 0.5
+            plant_x_S_1:
+            - allele_id: 4
+              frequency: 0.5
+            - allele_id: 5
+              frequency: 0.5
+            plant_x_S_2:
+            - allele_id: 6
+              frequency: 0.5
+            - allele_id: 7
+              frequency: 0.5
+            plant_x_V_1:
+            - allele_id: 8
+              frequency: 0.5
+            - allele_id: 9
+              frequency: 0.5
+            plant_x_V_2:
+            - allele_id: 10
+              frequency: 0.5
+            - allele_id: 11
+              frequency: 0.5
+            plant_Z_1:
+            - allele_id: 44
+              frequency: 0.5
+            - allele_id: 45
+              frequency: 0.5
+            plant_Z_2:
+            - allele_id: 46
+              frequency: 0.5
+            - allele_id: 47
+              frequency: 0.5
+            plant_VOC1_1:
+            - allele_id: 48
+              frequency: 0.5
+            - allele_id: 49
+              frequency: 0.5
+            plant_VOC1_2:
+            - allele_id: 50
+              frequency: 0.5
+            - allele_id: 51
+              frequency: 0.5
+          P2:
+            plant_x_N_1:
+            - allele_id: 0
+              frequency: 0.5
+            - allele_id: 1
+              frequency: 0.5
+            plant_x_N_2:
+            - allele_id: 2
+              frequency: 0.5
+            - allele_id: 3
+              frequency: 0.5
+            plant_x_S_1:
+            - allele_id: 4
+              frequency: 0.5
+            - allele_id: 5
+              frequency: 0.5
+            plant_x_S_2:
+            - allele_id: 6
+              frequency: 0.5
+            - allele_id: 7
+              frequency: 0.5
+            plant_x_V_1:
+            - allele_id: 8
+              frequency: 0.5
+            - allele_id: 9
+              frequency: 0.5
+            plant_x_V_2:
+            - allele_id: 10
+              frequency: 0.5
+            - allele_id: 11
+              frequency: 0.5
+            plant_Z_1:
+            - allele_id: 44
+              frequency: 0.5
+            - allele_id: 45
+              frequency: 0.5
+            plant_Z_2:
+            - allele_id: 46
+              frequency: 0.5
+            - allele_id: 47
+              frequency: 0.5
+            plant_VOC1_1:
+            - allele_id: 48
+              frequency: 0.5
+            - allele_id: 49
+              frequency: 0.5
+            plant_VOC1_2:
+            - allele_id: 50
+              frequency: 0.5
+            - allele_id: 51
+              frequency: 0.5
+          H1:
+            insect_met_E1_1:
+            - allele_id: 12
+              frequency: 0.5
+            - allele_id: 13
+              frequency: 0.5
+            insect_met_E1_2:
+            - allele_id: 14
+              frequency: 0.5
+            - allele_id: 15
+              frequency: 0.5
+            insect_met_E2_1:
+            - allele_id: 16
+              frequency: 0.5
+            - allele_id: 17
+              frequency: 0.5
+            insect_met_E2_2:
+            - allele_id: 18
+              frequency: 0.5
+            - allele_id: 19
+              frequency: 0.5
+            insect_met_mu1_1:
+            - allele_id: 20
+              frequency: 0.5
+            - allele_id: 21
+              frequency: 0.5
+            insect_met_mu1_2:
+            - allele_id: 22
+              frequency: 0.5
+            - allele_id: 23
+              frequency: 0.5
+            insect_met_mu2_1:
+            - allele_id: 24
+              frequency: 0.5
+            - allele_id: 25
+              frequency: 0.5
+            insect_met_mu2_2:
+            - allele_id: 26
+              frequency: 0.5
+            - allele_id: 27
+              frequency: 0.5
+            insect_sense_E1_1:
+            - allele_id: 28
+              frequency: 0.5
+            - allele_id: 29
+              frequency: 0.5
+            insect_sense_E1_2:
+            - allele_id: 30
+              frequency: 0.5
+            - allele_id: 31
+              frequency: 0.5
+            insect_sense_E2_1:
+            - allele_id: 32
+              frequency: 0.5
+            - allele_id: 33
+              frequency: 0.5
+            insect_sense_E2_2:
+            - allele_id: 34
+              frequency: 0.5
+            - allele_id: 35
+              frequency: 0.5
+            insect_sense_mu1_1:
+            - allele_id: 36
+              frequency: 0.5
+            - allele_id: 37
+              frequency: 0.5
+            insect_sense_mu1_2:
+            - allele_id: 38
+              frequency: 0.5
+            - allele_id: 39
+              frequency: 0.5
+            insect_sense_mu2_1:
+            - allele_id: 40
+              frequency: 0.5
+            - allele_id: 41
+              frequency: 0.5
+            insect_sense_mu2_2:
+            - allele_id: 42
+              frequency: 0.5
+            - allele_id: 43
+              frequency: 0.5
+            insect_G1_1:
+            - allele_id: 52
+              frequency: 0.5
+            - allele_id: 53
+              frequency: 0.5
+            insect_G1_2:
+            - allele_id: 54
+              frequency: 0.5
+            - allele_id: 55
+              frequency: 0.5
+            insect_G2_1:
+            - allele_id: 56
+              frequency: 0.5
+            - allele_id: 57
+              frequency: 0.5
+            insect_G2_2:
+            - allele_id: 58
+              frequency: 0.5
+            - allele_id: 59
+              frequency: 0.5
+      plant_sizes: [40, 40]
+      resource_capacity:
+        P1: 1.0
+        P2: 1.0
+      plant_offspring_lambda:
+        P1: 2.0
+        P2: 2.0
+      insect_sizes: [40]
+      plant_competition_alpha:
+        P1:
+          P1: 0.02
+          P2: 0.005
+        P2:
+          P1: 0.005
+          P2: 0.02
+      observation_reference_traits:
+        plant_chemical_traits:
+        - [0.25, 0.65, 0.5, 0.5, 0.25]
+        - [0.65, 0.25, 0.5, 0.5, 0.65]
+        reference_ids: [chem_A, chem_B]
+    input_sources:
+      species: {path: evo_sim/models/plant_insect/inputs/current/species.csv, sha256: b1cf1ee92d9f544e88fdb81f430a8886c1de3d766d7343898c18b1f2f463f00e}
+      competition: {path: evo_sim/models/plant_insect/inputs/current/competition.csv, sha256: c0879c3d7270f3c056541f266de624f2992550e413dc158e2421712c71201e7c}
+      alleles: {path: evo_sim/models/plant_insect/inputs/current/alleles.csv, sha256: b8931f0a7af5f30e9d4f94a07a46c031b33810cba431c502e5ca5e566b19aa95}
+      founder_frequencies: {path: evo_sim/models/plant_insect/inputs/current/founder_frequencies.csv, sha256: 93b5fa60b9373d76996ef974060d5c32a46446db7a0982bc67a46cddc55a80d3}
+      reference_traits: {path: evo_sim/models/plant_insect/inputs/current/reference_traits.csv, sha256: ee2e953187106d6df0ed9e59e5af5319b97115876007e36899349406eefa958c}
+    batch:
+      purpose: Current expression/tuning mechanism reference; illustrative parameters only.
+      replicates: 1
+      cases:
+      - name: qtl_mutating
+        overrides: {}
+      - name: mutation_off
+        overrides:
+          genetics:
+            mutation_enabled:
+              plant: false
+              insect: false
+  ten_plant_types:
+    simulation_metadata:
+      num_steps_per_episode: 30
+    parameters:
+      seed: 20261102
+      parameter_provenance:
+        resources:
+          source: Dimensionless K=10 and demand=1 are theoretical references, not measured values.
+        plant_offspring_lambda:
+          P1:
+            kind: theoretical_placeholder
+            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
+          P2:
+            kind: theoretical_placeholder
+            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
+          P3:
+            kind: theoretical_placeholder
+            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
+          P4:
+            kind: theoretical_placeholder
+            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
+          P5:
+            kind: theoretical_placeholder
+            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
+          P6:
+            kind: theoretical_placeholder
+            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
+          P7:
+            kind: theoretical_placeholder
+            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
+          P8:
+            kind: theoretical_placeholder
+            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
+          P9:
+            kind: theoretical_placeholder
+            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
+          P10:
+            kind: theoretical_placeholder
+            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
+        insect_offspring_lambda:
+          H1:
+            source: docs/model.md; lambda_egg=4 potential eggs per eligible female before host rejection and larval survival; v0.1.6 illustrative
+              example, not empirically calibrated
+        plant_competition_alpha:
+          P1:
+            P1:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P2:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P3:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P4:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P5:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P6:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P7:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P8:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P9:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P10:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+          P2:
+            P1:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P2:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P3:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P4:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P5:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P6:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P7:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P8:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P9:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P10:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+          P3:
+            P1:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P2:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P3:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P4:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P5:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P6:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P7:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P8:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P9:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P10:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+          P4:
+            P1:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P2:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P3:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P4:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P5:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P6:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P7:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P8:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P9:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P10:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+          P5:
+            P1:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P2:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P3:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P4:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P5:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P6:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P7:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P8:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P9:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P10:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+          P6:
+            P1:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P2:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P3:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P4:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P5:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P6:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P7:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P8:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P9:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P10:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+          P7:
+            P1:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P2:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P3:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P4:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P5:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P6:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P7:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P8:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P9:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P10:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+          P8:
+            P1:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P2:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P3:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P4:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P5:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P6:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P7:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P8:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P9:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P10:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+          P9:
+            P1:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P2:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P3:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P4:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P5:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P6:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P7:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P8:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P9:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P10:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+          P10:
+            P1:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P2:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P3:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P4:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P5:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P6:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P7:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P8:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P9:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+            P10:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+      genetics:
+        mutation_enabled:
+          plant: false
+          insect: false
+        provenance:
+          founders:
+            description: Ten illustrative chemical centers with two segregating alleles per plant locus; the P1 and insect founder distributions
+              retain the baseline reference. Plant labels track maternal initial chemical types, not reproductive isolation or calibrated species.
+        alleles:
+        - {allele_id: 0, locus_id: plant_x_N_1, effect: [0.15, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 1, locus_id: plant_x_N_1, effect: [0.19999999999999998, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 2, locus_id: plant_x_N_2, effect: [0.15, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 3, locus_id: plant_x_N_2, effect: [0.19999999999999998, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 4, locus_id: plant_x_S_1, effect: [0.0, 0.25, 0.0, 0.0, 0.0]}
+        - {allele_id: 5, locus_id: plant_x_S_1, effect: [0.0, 0.30000000000000004, 0.0, 0.0, 0.0]}
+        - {allele_id: 6, locus_id: plant_x_S_2, effect: [0.0, 0.25, 0.0, 0.0, 0.0]}
+        - {allele_id: 7, locus_id: plant_x_S_2, effect: [0.0, 0.30000000000000004, 0.0, 0.0, 0.0]}
+        - {allele_id: 8, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.2]}
+        - {allele_id: 9, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.25]}
+        - {allele_id: 10, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.2]}
+        - {allele_id: 11, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.25]}
+        - {allele_id: 12, locus_id: insect_met_E1_1, effect: [0.16874164517473578, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 13, locus_id: insect_met_E1_1, effect: [0.21874164517473577, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 14, locus_id: insect_met_E1_2, effect: [0.16874164517473578, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 15, locus_id: insect_met_E1_2, effect: [0.21874164517473577, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 16, locus_id: insect_met_E2_1, effect: [0.0, 0.27992540977152736, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 17, locus_id: insect_met_E2_1, effect: [0.0, 0.3299254097715274, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 18, locus_id: insect_met_E2_2, effect: [0.0, 0.27992540977152736, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 19, locus_id: insect_met_E2_2, effect: [0.0, 0.3299254097715274, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 20, locus_id: insect_met_mu1_1, effect: [0.0, 0.0, 0.025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 21, locus_id: insect_met_mu1_1, effect: [0.0, 0.0, 0.07500000000000001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 22, locus_id: insect_met_mu1_2, effect: [0.0, 0.0, 0.025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 23, locus_id: insect_met_mu1_2, effect: [0.0, 0.0, 0.07500000000000001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 24, locus_id: insect_met_mu2_1, effect: [0.0, 0.0, 0.0, 0.425, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 25, locus_id: insect_met_mu2_1, effect: [0.0, 0.0, 0.0, 0.47500000000000003, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 26, locus_id: insect_met_mu2_2, effect: [0.0, 0.0, 0.0, 0.425, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 27, locus_id: insect_met_mu2_2, effect: [0.0, 0.0, 0.0, 0.47500000000000003, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 28, locus_id: insect_sense_E1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.375, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 29, locus_id: insect_sense_E1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.42500000000000004, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 30, locus_id: insect_sense_E1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.375, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 31, locus_id: insect_sense_E1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.42500000000000004, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 32, locus_id: insect_sense_E2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.375, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 33, locus_id: insect_sense_E2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.42500000000000004, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 34, locus_id: insect_sense_E2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.375, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 35, locus_id: insect_sense_E2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.42500000000000004, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 36, locus_id: insect_sense_mu1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.025, 0.0, 0.0, 0.0]}
+        - {allele_id: 37, locus_id: insect_sense_mu1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.07500000000000001, 0.0, 0.0, 0.0]}
+        - {allele_id: 38, locus_id: insect_sense_mu1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.025, 0.0, 0.0, 0.0]}
+        - {allele_id: 39, locus_id: insect_sense_mu1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.07500000000000001, 0.0, 0.0, 0.0]}
+        - {allele_id: 40, locus_id: insect_sense_mu2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.425, 0.0, 0.0]}
+        - {allele_id: 41, locus_id: insect_sense_mu2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.47500000000000003, 0.0, 0.0]}
+        - {allele_id: 42, locus_id: insect_sense_mu2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.425, 0.0, 0.0]}
+        - {allele_id: 43, locus_id: insect_sense_mu2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.47500000000000003, 0.0, 0.0]}
+        - {allele_id: 44, locus_id: plant_x_N_1, effect: [0.075, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 45, locus_id: plant_x_N_1, effect: [0.125, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 46, locus_id: plant_x_N_2, effect: [0.075, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 47, locus_id: plant_x_N_2, effect: [0.125, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 48, locus_id: plant_x_S_1, effect: [0.0, 0.125, 0.0, 0.0, 0.0]}
+        - {allele_id: 49, locus_id: plant_x_S_1, effect: [0.0, 0.175, 0.0, 0.0, 0.0]}
+        - {allele_id: 50, locus_id: plant_x_S_2, effect: [0.0, 0.125, 0.0, 0.0, 0.0]}
+        - {allele_id: 51, locus_id: plant_x_S_2, effect: [0.0, 0.175, 0.0, 0.0, 0.0]}
+        - {allele_id: 52, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.075]}
+        - {allele_id: 53, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.125]}
+        - {allele_id: 54, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.075]}
+        - {allele_id: 55, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.125]}
+        - {allele_id: 56, locus_id: plant_x_N_1, effect: [0.075, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 57, locus_id: plant_x_N_1, effect: [0.125, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 58, locus_id: plant_x_N_2, effect: [0.075, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 59, locus_id: plant_x_N_2, effect: [0.125, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 60, locus_id: plant_x_S_1, effect: [0.0, 0.125, 0.0, 0.0, 0.0]}
+        - {allele_id: 61, locus_id: plant_x_S_1, effect: [0.0, 0.175, 0.0, 0.0, 0.0]}
+        - {allele_id: 62, locus_id: plant_x_S_2, effect: [0.0, 0.125, 0.0, 0.0, 0.0]}
+        - {allele_id: 63, locus_id: plant_x_S_2, effect: [0.0, 0.175, 0.0, 0.0, 0.0]}
+        - {allele_id: 64, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.325]}
+        - {allele_id: 65, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.375]}
+        - {allele_id: 66, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.325]}
+        - {allele_id: 67, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.375]}
+        - {allele_id: 68, locus_id: plant_x_N_1, effect: [0.075, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 69, locus_id: plant_x_N_1, effect: [0.125, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 70, locus_id: plant_x_N_2, effect: [0.075, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 71, locus_id: plant_x_N_2, effect: [0.125, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 72, locus_id: plant_x_S_1, effect: [0.0, 0.325, 0.0, 0.0, 0.0]}
+        - {allele_id: 73, locus_id: plant_x_S_1, effect: [0.0, 0.375, 0.0, 0.0, 0.0]}
+        - {allele_id: 74, locus_id: plant_x_S_2, effect: [0.0, 0.325, 0.0, 0.0, 0.0]}
+        - {allele_id: 75, locus_id: plant_x_S_2, effect: [0.0, 0.375, 0.0, 0.0, 0.0]}
+        - {allele_id: 76, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.075]}
+        - {allele_id: 77, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.125]}
+        - {allele_id: 78, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.075]}
+        - {allele_id: 79, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.125]}
+        - {allele_id: 80, locus_id: plant_x_N_1, effect: [0.075, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 81, locus_id: plant_x_N_1, effect: [0.125, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 82, locus_id: plant_x_N_2, effect: [0.075, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 83, locus_id: plant_x_N_2, effect: [0.125, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 84, locus_id: plant_x_S_1, effect: [0.0, 0.325, 0.0, 0.0, 0.0]}
+        - {allele_id: 85, locus_id: plant_x_S_1, effect: [0.0, 0.375, 0.0, 0.0, 0.0]}
+        - {allele_id: 86, locus_id: plant_x_S_2, effect: [0.0, 0.325, 0.0, 0.0, 0.0]}
+        - {allele_id: 87, locus_id: plant_x_S_2, effect: [0.0, 0.375, 0.0, 0.0, 0.0]}
+        - {allele_id: 88, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.325]}
+        - {allele_id: 89, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.375]}
+        - {allele_id: 90, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.325]}
+        - {allele_id: 91, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.375]}
+        - {allele_id: 92, locus_id: plant_x_N_1, effect: [0.275, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 93, locus_id: plant_x_N_1, effect: [0.325, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 94, locus_id: plant_x_N_2, effect: [0.275, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 95, locus_id: plant_x_N_2, effect: [0.325, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 96, locus_id: plant_x_S_1, effect: [0.0, 0.125, 0.0, 0.0, 0.0]}
+        - {allele_id: 97, locus_id: plant_x_S_1, effect: [0.0, 0.175, 0.0, 0.0, 0.0]}
+        - {allele_id: 98, locus_id: plant_x_S_2, effect: [0.0, 0.125, 0.0, 0.0, 0.0]}
+        - {allele_id: 99, locus_id: plant_x_S_2, effect: [0.0, 0.175, 0.0, 0.0, 0.0]}
+        - {allele_id: 100, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.075]}
+        - {allele_id: 101, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.125]}
+        - {allele_id: 102, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.075]}
+        - {allele_id: 103, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.125]}
+        - {allele_id: 104, locus_id: plant_x_N_1, effect: [0.275, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 105, locus_id: plant_x_N_1, effect: [0.325, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 106, locus_id: plant_x_N_2, effect: [0.275, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 107, locus_id: plant_x_N_2, effect: [0.325, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 108, locus_id: plant_x_S_1, effect: [0.0, 0.125, 0.0, 0.0, 0.0]}
+        - {allele_id: 109, locus_id: plant_x_S_1, effect: [0.0, 0.175, 0.0, 0.0, 0.0]}
+        - {allele_id: 110, locus_id: plant_x_S_2, effect: [0.0, 0.125, 0.0, 0.0, 0.0]}
+        - {allele_id: 111, locus_id: plant_x_S_2, effect: [0.0, 0.175, 0.0, 0.0, 0.0]}
+        - {allele_id: 112, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.325]}
+        - {allele_id: 113, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.375]}
+        - {allele_id: 114, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.325]}
+        - {allele_id: 115, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.375]}
+        - {allele_id: 116, locus_id: plant_x_N_1, effect: [0.275, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 117, locus_id: plant_x_N_1, effect: [0.325, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 118, locus_id: plant_x_N_2, effect: [0.275, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 119, locus_id: plant_x_N_2, effect: [0.325, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 120, locus_id: plant_x_S_1, effect: [0.0, 0.325, 0.0, 0.0, 0.0]}
+        - {allele_id: 121, locus_id: plant_x_S_1, effect: [0.0, 0.375, 0.0, 0.0, 0.0]}
+        - {allele_id: 122, locus_id: plant_x_S_2, effect: [0.0, 0.325, 0.0, 0.0, 0.0]}
+        - {allele_id: 123, locus_id: plant_x_S_2, effect: [0.0, 0.375, 0.0, 0.0, 0.0]}
+        - {allele_id: 124, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.075]}
+        - {allele_id: 125, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.125]}
+        - {allele_id: 126, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.075]}
+        - {allele_id: 127, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.125]}
+        - {allele_id: 128, locus_id: plant_x_N_1, effect: [0.275, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 129, locus_id: plant_x_N_1, effect: [0.325, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 130, locus_id: plant_x_N_2, effect: [0.275, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 131, locus_id: plant_x_N_2, effect: [0.325, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 132, locus_id: plant_x_S_1, effect: [0.0, 0.325, 0.0, 0.0, 0.0]}
+        - {allele_id: 133, locus_id: plant_x_S_1, effect: [0.0, 0.375, 0.0, 0.0, 0.0]}
+        - {allele_id: 134, locus_id: plant_x_S_2, effect: [0.0, 0.325, 0.0, 0.0, 0.0]}
+        - {allele_id: 135, locus_id: plant_x_S_2, effect: [0.0, 0.375, 0.0, 0.0, 0.0]}
+        - {allele_id: 136, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.325]}
+        - {allele_id: 137, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.375]}
+        - {allele_id: 138, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.325]}
+        - {allele_id: 139, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.375]}
+        - {allele_id: 140, locus_id: plant_x_N_1, effect: [0.2, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 141, locus_id: plant_x_N_1, effect: [0.25, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 142, locus_id: plant_x_N_2, effect: [0.2, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 143, locus_id: plant_x_N_2, effect: [0.25, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 144, locus_id: plant_x_S_1, effect: [0.0, 0.2, 0.0, 0.0, 0.0]}
+        - {allele_id: 145, locus_id: plant_x_S_1, effect: [0.0, 0.25, 0.0, 0.0, 0.0]}
+        - {allele_id: 146, locus_id: plant_x_S_2, effect: [0.0, 0.2, 0.0, 0.0, 0.0]}
+        - {allele_id: 147, locus_id: plant_x_S_2, effect: [0.0, 0.25, 0.0, 0.0, 0.0]}
+        - {allele_id: 148, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.2]}
+        - {allele_id: 149, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.25]}
+        - {allele_id: 150, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.2]}
+        - {allele_id: 151, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.25]}
+        - {allele_id: 152, locus_id: plant_Z_1, effect: [0.0, 0.0, 0.225, 0.0, 0.0]}
+        - {allele_id: 153, locus_id: plant_Z_1, effect: [0.0, 0.0, 0.275, 0.0, 0.0]}
+        - {allele_id: 154, locus_id: plant_Z_2, effect: [0.0, 0.0, 0.225, 0.0, 0.0]}
+        - {allele_id: 155, locus_id: plant_Z_2, effect: [0.0, 0.0, 0.275, 0.0, 0.0]}
+        - {allele_id: 156, locus_id: plant_VOC1_1, effect: [0.0, 0.0, 0.0, 0.225, 0.0]}
+        - {allele_id: 157, locus_id: plant_VOC1_1, effect: [0.0, 0.0, 0.0, 0.275, 0.0]}
+        - {allele_id: 158, locus_id: plant_VOC1_2, effect: [0.0, 0.0, 0.0, 0.225, 0.0]}
+        - {allele_id: 159, locus_id: plant_VOC1_2, effect: [0.0, 0.0, 0.0, 0.275, 0.0]}
+        - {allele_id: 160, locus_id: insect_G1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.225, 0.0]}
+        - {allele_id: 161, locus_id: insect_G1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.275, 0.0]}
+        - {allele_id: 162, locus_id: insect_G1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.225, 0.0]}
+        - {allele_id: 163, locus_id: insect_G1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.275, 0.0]}
+        - {allele_id: 164, locus_id: insect_G2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.225]}
+        - {allele_id: 165, locus_id: insect_G2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.275]}
+        - {allele_id: 166, locus_id: insect_G2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.225]}
+        - {allele_id: 167, locus_id: insect_G2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.275]}
+        founder_frequencies:
+          P1:
+            plant_x_N_1:
+            - allele_id: 0
+              frequency: 0.5
+            - allele_id: 1
+              frequency: 0.5
+            plant_x_N_2:
+            - allele_id: 2
+              frequency: 0.5
+            - allele_id: 3
+              frequency: 0.5
+            plant_x_S_1:
+            - allele_id: 4
+              frequency: 0.5
+            - allele_id: 5
+              frequency: 0.5
+            plant_x_S_2:
+            - allele_id: 6
+              frequency: 0.5
+            - allele_id: 7
+              frequency: 0.5
+            plant_x_V_1:
+            - allele_id: 8
+              frequency: 0.5
+            - allele_id: 9
+              frequency: 0.5
+            plant_x_V_2:
+            - allele_id: 10
+              frequency: 0.5
+            - allele_id: 11
+              frequency: 0.5
+            plant_Z_1:
+            - allele_id: 152
+              frequency: 0.5
+            - allele_id: 153
+              frequency: 0.5
+            plant_Z_2:
+            - allele_id: 154
+              frequency: 0.5
+            - allele_id: 155
+              frequency: 0.5
+            plant_VOC1_1:
+            - allele_id: 156
+              frequency: 0.5
+            - allele_id: 157
+              frequency: 0.5
+            plant_VOC1_2:
+            - allele_id: 158
+              frequency: 0.5
+            - allele_id: 159
+              frequency: 0.5
+          H1:
+            insect_met_E1_1:
+            - allele_id: 12
+              frequency: 0.5
+            - allele_id: 13
+              frequency: 0.5
+            insect_met_E1_2:
+            - allele_id: 14
+              frequency: 0.5
+            - allele_id: 15
+              frequency: 0.5
+            insect_met_E2_1:
+            - allele_id: 16
+              frequency: 0.5
+            - allele_id: 17
+              frequency: 0.5
+            insect_met_E2_2:
+            - allele_id: 18
+              frequency: 0.5
+            - allele_id: 19
+              frequency: 0.5
+            insect_met_mu1_1:
+            - allele_id: 20
+              frequency: 0.5
+            - allele_id: 21
+              frequency: 0.5
+            insect_met_mu1_2:
+            - allele_id: 22
+              frequency: 0.5
+            - allele_id: 23
+              frequency: 0.5
+            insect_met_mu2_1:
+            - allele_id: 24
+              frequency: 0.5
+            - allele_id: 25
+              frequency: 0.5
+            insect_met_mu2_2:
+            - allele_id: 26
+              frequency: 0.5
+            - allele_id: 27
+              frequency: 0.5
+            insect_sense_E1_1:
+            - allele_id: 28
+              frequency: 0.5
+            - allele_id: 29
+              frequency: 0.5
+            insect_sense_E1_2:
+            - allele_id: 30
+              frequency: 0.5
+            - allele_id: 31
+              frequency: 0.5
+            insect_sense_E2_1:
+            - allele_id: 32
+              frequency: 0.5
+            - allele_id: 33
+              frequency: 0.5
+            insect_sense_E2_2:
+            - allele_id: 34
+              frequency: 0.5
+            - allele_id: 35
+              frequency: 0.5
+            insect_sense_mu1_1:
+            - allele_id: 36
+              frequency: 0.5
+            - allele_id: 37
+              frequency: 0.5
+            insect_sense_mu1_2:
+            - allele_id: 38
+              frequency: 0.5
+            - allele_id: 39
+              frequency: 0.5
+            insect_sense_mu2_1:
+            - allele_id: 40
+              frequency: 0.5
+            - allele_id: 41
+              frequency: 0.5
+            insect_sense_mu2_2:
+            - allele_id: 42
+              frequency: 0.5
+            - allele_id: 43
+              frequency: 0.5
+            insect_G1_1:
+            - allele_id: 160
+              frequency: 0.5
+            - allele_id: 161
+              frequency: 0.5
+            insect_G1_2:
+            - allele_id: 162
+              frequency: 0.5
+            - allele_id: 163
+              frequency: 0.5
+            insect_G2_1:
+            - allele_id: 164
+              frequency: 0.5
+            - allele_id: 165
+              frequency: 0.5
+            insect_G2_2:
+            - allele_id: 166
+              frequency: 0.5
+            - allele_id: 167
+              frequency: 0.5
+          P2:
+            plant_x_N_1:
+            - allele_id: 44
+              frequency: 0.5
+            - allele_id: 45
+              frequency: 0.5
+            plant_x_N_2:
+            - allele_id: 46
+              frequency: 0.5
+            - allele_id: 47
+              frequency: 0.5
+            plant_x_S_1:
+            - allele_id: 48
+              frequency: 0.5
+            - allele_id: 49
+              frequency: 0.5
+            plant_x_S_2:
+            - allele_id: 50
+              frequency: 0.5
+            - allele_id: 51
+              frequency: 0.5
+            plant_x_V_1:
+            - allele_id: 52
+              frequency: 0.5
+            - allele_id: 53
+              frequency: 0.5
+            plant_x_V_2:
+            - allele_id: 54
+              frequency: 0.5
+            - allele_id: 55
+              frequency: 0.5
+            plant_Z_1:
+            - allele_id: 152
+              frequency: 0.5
+            - allele_id: 153
+              frequency: 0.5
+            plant_Z_2:
+            - allele_id: 154
+              frequency: 0.5
+            - allele_id: 155
+              frequency: 0.5
+            plant_VOC1_1:
+            - allele_id: 156
+              frequency: 0.5
+            - allele_id: 157
+              frequency: 0.5
+            plant_VOC1_2:
+            - allele_id: 158
+              frequency: 0.5
+            - allele_id: 159
+              frequency: 0.5
+          P3:
+            plant_x_N_1:
+            - allele_id: 56
+              frequency: 0.5
+            - allele_id: 57
+              frequency: 0.5
+            plant_x_N_2:
+            - allele_id: 58
+              frequency: 0.5
+            - allele_id: 59
+              frequency: 0.5
+            plant_x_S_1:
+            - allele_id: 60
+              frequency: 0.5
+            - allele_id: 61
+              frequency: 0.5
+            plant_x_S_2:
+            - allele_id: 62
+              frequency: 0.5
+            - allele_id: 63
+              frequency: 0.5
+            plant_x_V_1:
+            - allele_id: 64
+              frequency: 0.5
+            - allele_id: 65
+              frequency: 0.5
+            plant_x_V_2:
+            - allele_id: 66
+              frequency: 0.5
+            - allele_id: 67
+              frequency: 0.5
+            plant_Z_1:
+            - allele_id: 152
+              frequency: 0.5
+            - allele_id: 153
+              frequency: 0.5
+            plant_Z_2:
+            - allele_id: 154
+              frequency: 0.5
+            - allele_id: 155
+              frequency: 0.5
+            plant_VOC1_1:
+            - allele_id: 156
+              frequency: 0.5
+            - allele_id: 157
+              frequency: 0.5
+            plant_VOC1_2:
+            - allele_id: 158
+              frequency: 0.5
+            - allele_id: 159
+              frequency: 0.5
+          P4:
+            plant_x_N_1:
+            - allele_id: 68
+              frequency: 0.5
+            - allele_id: 69
+              frequency: 0.5
+            plant_x_N_2:
+            - allele_id: 70
+              frequency: 0.5
+            - allele_id: 71
+              frequency: 0.5
+            plant_x_S_1:
+            - allele_id: 72
+              frequency: 0.5
+            - allele_id: 73
+              frequency: 0.5
+            plant_x_S_2:
+            - allele_id: 74
+              frequency: 0.5
+            - allele_id: 75
+              frequency: 0.5
+            plant_x_V_1:
+            - allele_id: 76
+              frequency: 0.5
+            - allele_id: 77
+              frequency: 0.5
+            plant_x_V_2:
+            - allele_id: 78
+              frequency: 0.5
+            - allele_id: 79
+              frequency: 0.5
+            plant_Z_1:
+            - allele_id: 152
+              frequency: 0.5
+            - allele_id: 153
+              frequency: 0.5
+            plant_Z_2:
+            - allele_id: 154
+              frequency: 0.5
+            - allele_id: 155
+              frequency: 0.5
+            plant_VOC1_1:
+            - allele_id: 156
+              frequency: 0.5
+            - allele_id: 157
+              frequency: 0.5
+            plant_VOC1_2:
+            - allele_id: 158
+              frequency: 0.5
+            - allele_id: 159
+              frequency: 0.5
+          P5:
+            plant_x_N_1:
+            - allele_id: 80
+              frequency: 0.5
+            - allele_id: 81
+              frequency: 0.5
+            plant_x_N_2:
+            - allele_id: 82
+              frequency: 0.5
+            - allele_id: 83
+              frequency: 0.5
+            plant_x_S_1:
+            - allele_id: 84
+              frequency: 0.5
+            - allele_id: 85
+              frequency: 0.5
+            plant_x_S_2:
+            - allele_id: 86
+              frequency: 0.5
+            - allele_id: 87
+              frequency: 0.5
+            plant_x_V_1:
+            - allele_id: 88
+              frequency: 0.5
+            - allele_id: 89
+              frequency: 0.5
+            plant_x_V_2:
+            - allele_id: 90
+              frequency: 0.5
+            - allele_id: 91
+              frequency: 0.5
+            plant_Z_1:
+            - allele_id: 152
+              frequency: 0.5
+            - allele_id: 153
+              frequency: 0.5
+            plant_Z_2:
+            - allele_id: 154
+              frequency: 0.5
+            - allele_id: 155
+              frequency: 0.5
+            plant_VOC1_1:
+            - allele_id: 156
+              frequency: 0.5
+            - allele_id: 157
+              frequency: 0.5
+            plant_VOC1_2:
+            - allele_id: 158
+              frequency: 0.5
+            - allele_id: 159
+              frequency: 0.5
+          P6:
+            plant_x_N_1:
+            - allele_id: 92
+              frequency: 0.5
+            - allele_id: 93
+              frequency: 0.5
+            plant_x_N_2:
+            - allele_id: 94
+              frequency: 0.5
+            - allele_id: 95
+              frequency: 0.5
+            plant_x_S_1:
+            - allele_id: 96
+              frequency: 0.5
+            - allele_id: 97
+              frequency: 0.5
+            plant_x_S_2:
+            - allele_id: 98
+              frequency: 0.5
+            - allele_id: 99
+              frequency: 0.5
+            plant_x_V_1:
+            - allele_id: 100
+              frequency: 0.5
+            - allele_id: 101
+              frequency: 0.5
+            plant_x_V_2:
+            - allele_id: 102
+              frequency: 0.5
+            - allele_id: 103
+              frequency: 0.5
+            plant_Z_1:
+            - allele_id: 152
+              frequency: 0.5
+            - allele_id: 153
+              frequency: 0.5
+            plant_Z_2:
+            - allele_id: 154
+              frequency: 0.5
+            - allele_id: 155
+              frequency: 0.5
+            plant_VOC1_1:
+            - allele_id: 156
+              frequency: 0.5
+            - allele_id: 157
+              frequency: 0.5
+            plant_VOC1_2:
+            - allele_id: 158
+              frequency: 0.5
+            - allele_id: 159
+              frequency: 0.5
+          P7:
+            plant_x_N_1:
+            - allele_id: 104
+              frequency: 0.5
+            - allele_id: 105
+              frequency: 0.5
+            plant_x_N_2:
+            - allele_id: 106
+              frequency: 0.5
+            - allele_id: 107
+              frequency: 0.5
+            plant_x_S_1:
+            - allele_id: 108
+              frequency: 0.5
+            - allele_id: 109
+              frequency: 0.5
+            plant_x_S_2:
+            - allele_id: 110
+              frequency: 0.5
+            - allele_id: 111
+              frequency: 0.5
+            plant_x_V_1:
+            - allele_id: 112
+              frequency: 0.5
+            - allele_id: 113
+              frequency: 0.5
+            plant_x_V_2:
+            - allele_id: 114
+              frequency: 0.5
+            - allele_id: 115
+              frequency: 0.5
+            plant_Z_1:
+            - allele_id: 152
+              frequency: 0.5
+            - allele_id: 153
+              frequency: 0.5
+            plant_Z_2:
+            - allele_id: 154
+              frequency: 0.5
+            - allele_id: 155
+              frequency: 0.5
+            plant_VOC1_1:
+            - allele_id: 156
+              frequency: 0.5
+            - allele_id: 157
+              frequency: 0.5
+            plant_VOC1_2:
+            - allele_id: 158
+              frequency: 0.5
+            - allele_id: 159
+              frequency: 0.5
+          P8:
+            plant_x_N_1:
+            - allele_id: 116
+              frequency: 0.5
+            - allele_id: 117
+              frequency: 0.5
+            plant_x_N_2:
+            - allele_id: 118
+              frequency: 0.5
+            - allele_id: 119
+              frequency: 0.5
+            plant_x_S_1:
+            - allele_id: 120
+              frequency: 0.5
+            - allele_id: 121
+              frequency: 0.5
+            plant_x_S_2:
+            - allele_id: 122
+              frequency: 0.5
+            - allele_id: 123
+              frequency: 0.5
+            plant_x_V_1:
+            - allele_id: 124
+              frequency: 0.5
+            - allele_id: 125
+              frequency: 0.5
+            plant_x_V_2:
+            - allele_id: 126
+              frequency: 0.5
+            - allele_id: 127
+              frequency: 0.5
+            plant_Z_1:
+            - allele_id: 152
+              frequency: 0.5
+            - allele_id: 153
+              frequency: 0.5
+            plant_Z_2:
+            - allele_id: 154
+              frequency: 0.5
+            - allele_id: 155
+              frequency: 0.5
+            plant_VOC1_1:
+            - allele_id: 156
+              frequency: 0.5
+            - allele_id: 157
+              frequency: 0.5
+            plant_VOC1_2:
+            - allele_id: 158
+              frequency: 0.5
+            - allele_id: 159
+              frequency: 0.5
+          P9:
+            plant_x_N_1:
+            - allele_id: 128
+              frequency: 0.5
+            - allele_id: 129
+              frequency: 0.5
+            plant_x_N_2:
+            - allele_id: 130
+              frequency: 0.5
+            - allele_id: 131
+              frequency: 0.5
+            plant_x_S_1:
+            - allele_id: 132
+              frequency: 0.5
+            - allele_id: 133
+              frequency: 0.5
+            plant_x_S_2:
+            - allele_id: 134
+              frequency: 0.5
+            - allele_id: 135
+              frequency: 0.5
+            plant_x_V_1:
+            - allele_id: 136
+              frequency: 0.5
+            - allele_id: 137
+              frequency: 0.5
+            plant_x_V_2:
+            - allele_id: 138
+              frequency: 0.5
+            - allele_id: 139
+              frequency: 0.5
+            plant_Z_1:
+            - allele_id: 152
+              frequency: 0.5
+            - allele_id: 153
+              frequency: 0.5
+            plant_Z_2:
+            - allele_id: 154
+              frequency: 0.5
+            - allele_id: 155
+              frequency: 0.5
+            plant_VOC1_1:
+            - allele_id: 156
+              frequency: 0.5
+            - allele_id: 157
+              frequency: 0.5
+            plant_VOC1_2:
+            - allele_id: 158
+              frequency: 0.5
+            - allele_id: 159
+              frequency: 0.5
+          P10:
+            plant_x_N_1:
+            - allele_id: 140
+              frequency: 0.5
+            - allele_id: 141
+              frequency: 0.5
+            plant_x_N_2:
+            - allele_id: 142
+              frequency: 0.5
+            - allele_id: 143
+              frequency: 0.5
+            plant_x_S_1:
+            - allele_id: 144
+              frequency: 0.5
+            - allele_id: 145
+              frequency: 0.5
+            plant_x_S_2:
+            - allele_id: 146
+              frequency: 0.5
+            - allele_id: 147
+              frequency: 0.5
+            plant_x_V_1:
+            - allele_id: 148
+              frequency: 0.5
+            - allele_id: 149
+              frequency: 0.5
+            plant_x_V_2:
+            - allele_id: 150
+              frequency: 0.5
+            - allele_id: 151
+              frequency: 0.5
+            plant_Z_1:
+            - allele_id: 152
+              frequency: 0.5
+            - allele_id: 153
+              frequency: 0.5
+            plant_Z_2:
+            - allele_id: 154
+              frequency: 0.5
+            - allele_id: 155
+              frequency: 0.5
+            plant_VOC1_1:
+            - allele_id: 156
+              frequency: 0.5
+            - allele_id: 157
+              frequency: 0.5
+            plant_VOC1_2:
+            - allele_id: 158
+              frequency: 0.5
+            - allele_id: 159
+              frequency: 0.5
+      plant_sizes: [20, 20, 20, 20, 20, 20, 20, 20, 20, 20]
+      resource_capacity:
+        P1: 10.0
+        P2: 10.0
+        P3: 10.0
+        P4: 10.0
+        P5: 10.0
+        P6: 10.0
+        P7: 10.0
+        P8: 10.0
+        P9: 10.0
+        P10: 10.0
+      plant_offspring_lambda:
+        P1: 2.0
+        P2: 2.0
+        P3: 2.0
+        P4: 2.0
+        P5: 2.0
+        P6: 2.0
+        P7: 2.0
+        P8: 2.0
+        P9: 2.0
+        P10: 2.0
+      insect_sizes: [200]
+      plant_competition_alpha:
+        P1:
+          P1: 0.02
+          P2: 0.005
+          P3: 0.005
+          P4: 0.005
+          P5: 0.005
+          P6: 0.005
+          P7: 0.005
+          P8: 0.005
+          P9: 0.005
+          P10: 0.005
+        P2:
+          P1: 0.005
+          P2: 0.02
+          P3: 0.005
+          P4: 0.005
+          P5: 0.005
+          P6: 0.005
+          P7: 0.005
+          P8: 0.005
+          P9: 0.005
+          P10: 0.005
+        P3:
+          P1: 0.005
+          P2: 0.005
+          P3: 0.02
+          P4: 0.005
+          P5: 0.005
+          P6: 0.005
+          P7: 0.005
+          P8: 0.005
+          P9: 0.005
+          P10: 0.005
+        P4:
+          P1: 0.005
+          P2: 0.005
+          P3: 0.005
+          P4: 0.02
+          P5: 0.005
+          P6: 0.005
+          P7: 0.005
+          P8: 0.005
+          P9: 0.005
+          P10: 0.005
+        P5:
+          P1: 0.005
+          P2: 0.005
+          P3: 0.005
+          P4: 0.005
+          P5: 0.02
+          P6: 0.005
+          P7: 0.005
+          P8: 0.005
+          P9: 0.005
+          P10: 0.005
+        P6:
+          P1: 0.005
+          P2: 0.005
+          P3: 0.005
+          P4: 0.005
+          P5: 0.005
+          P6: 0.02
+          P7: 0.005
+          P8: 0.005
+          P9: 0.005
+          P10: 0.005
+        P7:
+          P1: 0.005
+          P2: 0.005
+          P3: 0.005
+          P4: 0.005
+          P5: 0.005
+          P6: 0.005
+          P7: 0.02
+          P8: 0.005
+          P9: 0.005
+          P10: 0.005
+        P8:
+          P1: 0.005
+          P2: 0.005
+          P3: 0.005
+          P4: 0.005
+          P5: 0.005
+          P6: 0.005
+          P7: 0.005
+          P8: 0.02
+          P9: 0.005
+          P10: 0.005
+        P9:
+          P1: 0.005
+          P2: 0.005
+          P3: 0.005
+          P4: 0.005
+          P5: 0.005
+          P6: 0.005
+          P7: 0.005
+          P8: 0.005
+          P9: 0.02
+          P10: 0.005
+        P10:
+          P1: 0.005
+          P2: 0.005
+          P3: 0.005
+          P4: 0.005
+          P5: 0.005
+          P6: 0.005
+          P7: 0.005
+          P8: 0.005
+          P9: 0.005
+          P10: 0.02
+      observation_reference_traits:
+        plant_chemical_traits:
+        - [0.35, 0.55, 0.5, 0.5, 0.45]
+        - [0.2, 0.3, 0.5, 0.5, 0.2]
+        - [0.2, 0.3, 0.5, 0.5, 0.7]
+        - [0.2, 0.7, 0.5, 0.5, 0.2]
+        - [0.2, 0.7, 0.5, 0.5, 0.7]
+        - [0.6, 0.3, 0.5, 0.5, 0.2]
+        - [0.6, 0.3, 0.5, 0.5, 0.7]
+        - [0.6, 0.7, 0.5, 0.5, 0.2]
+        - [0.6, 0.7, 0.5, 0.5, 0.7]
+        - [0.45, 0.45, 0.5, 0.5, 0.45]
+        reference_ids: [P1, P2, P3, P4, P5, P6, P7, P8, P9, P10]
+    input_sources:
+      species: {path: evo_sim/models/plant_insect/inputs/current/ten_plants_species.csv, sha256: 3498dbc43dc60ec8ffdf9d634d8775c522836c694505d905974ada6a8262b520}
+      competition: {path: evo_sim/models/plant_insect/inputs/current/ten_plants_competition.csv, sha256: 2dab0591a0971498faf412bc0020936cfdf41df02713a1f3af7791108bc8d59d}
+      alleles: {path: evo_sim/models/plant_insect/inputs/current/ten_plants_alleles.csv, sha256: 8bda17b504dc3ef2941daf0c233dfcb54c6acde628d8b5b60c78f546a5de47e5}
+      founder_frequencies: {path: evo_sim/models/plant_insect/inputs/current/ten_plants_founder_frequencies.csv, sha256: 5ad43543c5fb8b51ffe1c0334facf9e8e6ab34ec3b47731e960db72dddd03c77}
+      reference_traits: {path: evo_sim/models/plant_insect/inputs/current/ten_plants_reference_traits.csv, sha256: 05b29f51d79b6dcd308097816fd34a6a479b5b82db10f7d169ed79b0fa870c94}
+    batch:
+      purpose: Thirty-round development mechanism check of ten initial chemical types. Each type starts with 20 plants; 200 insects; nonoverlapping
+        generations and local density regulation without a site ceiling. Plants retain biparental QTL inheritance and recombination with global
+        random donors. Mutation is disabled in this mechanism control; use current_base for mutation-enabled runs. The no-insects case is a matched
+        control; this is not a speciation experiment.
+      replicates: 4
+      cases:
+      - name: ten_types
+        overrides: {}
+      - name: ten_types_no_insects
+        overrides:
+          insect_sizes: [0]
+  current:
+    extends: ten_plant_types
+    simulation_metadata:
+      num_steps_per_episode: 5
+    batch:
+      purpose: Five-round development check of ten maternal chemical types with and without insects.
+  current_200gen:
+    extends: current
+    simulation_metadata:
+      num_steps_per_episode: 200
+    batch:
+      purpose: User-requested 200-generation multilarva validation; theoretical parameters, not calibration.
+  current_single_ancestor:
+    simulation_metadata:
+      num_steps_per_episode: 3
+    parameters:
+      seed: 20261021
+      parameter_provenance:
+        resources:
+          source: docs/model.md; theoretical resource and chemistry reference, not empirically calibrated
+        plant_offspring_lambda:
+          P1:
+            kind: theoretical_placeholder
+            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
+        insect_offspring_lambda:
+          H1:
+            source: docs/model.md v0.1.7 potential eggs per female
+        plant_competition_alpha:
+          P1:
+            P1:
+              kind: theoretical_placeholder
+              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
+                not empirical calibration
+      genetics:
+        mutation_enabled:
+          plant: true
+          insect: true
+        provenance:
+          founders:
+            description: Preserved PSM and eight insect coordinate centers; new Z, VOC1 and raw G centers 0.5 with allele deviations +/-0.025.
+              Independent founder draws, not calibrated or optimized for coexistence.
+        alleles:
+        - {allele_id: 0, locus_id: plant_x_N_1, effect: [0.15, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 1, locus_id: plant_x_N_1, effect: [0.19999999999999998, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 2, locus_id: plant_x_N_2, effect: [0.15, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 3, locus_id: plant_x_N_2, effect: [0.19999999999999998, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 4, locus_id: plant_x_S_1, effect: [0.0, 0.25, 0.0, 0.0, 0.0]}
+        - {allele_id: 5, locus_id: plant_x_S_1, effect: [0.0, 0.30000000000000004, 0.0, 0.0, 0.0]}
+        - {allele_id: 6, locus_id: plant_x_S_2, effect: [0.0, 0.25, 0.0, 0.0, 0.0]}
+        - {allele_id: 7, locus_id: plant_x_S_2, effect: [0.0, 0.30000000000000004, 0.0, 0.0, 0.0]}
+        - {allele_id: 8, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.2]}
+        - {allele_id: 9, locus_id: plant_x_V_1, effect: [0.0, 0.0, 0.0, 0.0, 0.25]}
+        - {allele_id: 10, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.2]}
+        - {allele_id: 11, locus_id: plant_x_V_2, effect: [0.0, 0.0, 0.0, 0.0, 0.25]}
+        - {allele_id: 12, locus_id: insect_met_E1_1, effect: [0.16874164517473578, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 13, locus_id: insect_met_E1_1, effect: [0.21874164517473577, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 14, locus_id: insect_met_E1_2, effect: [0.16874164517473578, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 15, locus_id: insect_met_E1_2, effect: [0.21874164517473577, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 16, locus_id: insect_met_E2_1, effect: [0.0, 0.27992540977152736, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 17, locus_id: insect_met_E2_1, effect: [0.0, 0.3299254097715274, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 18, locus_id: insect_met_E2_2, effect: [0.0, 0.27992540977152736, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 19, locus_id: insect_met_E2_2, effect: [0.0, 0.3299254097715274, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 20, locus_id: insect_met_mu1_1, effect: [0.0, 0.0, 0.025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 21, locus_id: insect_met_mu1_1, effect: [0.0, 0.0, 0.07500000000000001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 22, locus_id: insect_met_mu1_2, effect: [0.0, 0.0, 0.025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 23, locus_id: insect_met_mu1_2, effect: [0.0, 0.0, 0.07500000000000001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 24, locus_id: insect_met_mu2_1, effect: [0.0, 0.0, 0.0, 0.425, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 25, locus_id: insect_met_mu2_1, effect: [0.0, 0.0, 0.0, 0.47500000000000003, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 26, locus_id: insect_met_mu2_2, effect: [0.0, 0.0, 0.0, 0.425, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 27, locus_id: insect_met_mu2_2, effect: [0.0, 0.0, 0.0, 0.47500000000000003, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 28, locus_id: insect_sense_E1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.375, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 29, locus_id: insect_sense_E1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.42500000000000004, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 30, locus_id: insect_sense_E1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.375, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 31, locus_id: insect_sense_E1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.42500000000000004, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 32, locus_id: insect_sense_E2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.375, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 33, locus_id: insect_sense_E2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.42500000000000004, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 34, locus_id: insect_sense_E2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.375, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 35, locus_id: insect_sense_E2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.42500000000000004, 0.0, 0.0, 0.0, 0.0]}
+        - {allele_id: 36, locus_id: insect_sense_mu1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.025, 0.0, 0.0, 0.0]}
+        - {allele_id: 37, locus_id: insect_sense_mu1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.07500000000000001, 0.0, 0.0, 0.0]}
+        - {allele_id: 38, locus_id: insect_sense_mu1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.025, 0.0, 0.0, 0.0]}
+        - {allele_id: 39, locus_id: insect_sense_mu1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.07500000000000001, 0.0, 0.0, 0.0]}
+        - {allele_id: 40, locus_id: insect_sense_mu2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.425, 0.0, 0.0]}
+        - {allele_id: 41, locus_id: insect_sense_mu2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.47500000000000003, 0.0, 0.0]}
+        - {allele_id: 42, locus_id: insect_sense_mu2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.425, 0.0, 0.0]}
+        - {allele_id: 43, locus_id: insect_sense_mu2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.47500000000000003, 0.0, 0.0]}
+        - {allele_id: 44, locus_id: plant_Z_1, effect: [0.0, 0.0, 0.225, 0.0, 0.0]}
+        - {allele_id: 45, locus_id: plant_Z_1, effect: [0.0, 0.0, 0.275, 0.0, 0.0]}
+        - {allele_id: 46, locus_id: plant_Z_2, effect: [0.0, 0.0, 0.225, 0.0, 0.0]}
+        - {allele_id: 47, locus_id: plant_Z_2, effect: [0.0, 0.0, 0.275, 0.0, 0.0]}
+        - {allele_id: 48, locus_id: plant_VOC1_1, effect: [0.0, 0.0, 0.0, 0.225, 0.0]}
+        - {allele_id: 49, locus_id: plant_VOC1_1, effect: [0.0, 0.0, 0.0, 0.275, 0.0]}
+        - {allele_id: 50, locus_id: plant_VOC1_2, effect: [0.0, 0.0, 0.0, 0.225, 0.0]}
+        - {allele_id: 51, locus_id: plant_VOC1_2, effect: [0.0, 0.0, 0.0, 0.275, 0.0]}
+        - {allele_id: 52, locus_id: insect_G1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.225, 0.0]}
+        - {allele_id: 53, locus_id: insect_G1_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.275, 0.0]}
+        - {allele_id: 54, locus_id: insect_G1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.225, 0.0]}
+        - {allele_id: 55, locus_id: insect_G1_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.275, 0.0]}
+        - {allele_id: 56, locus_id: insect_G2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.225]}
+        - {allele_id: 57, locus_id: insect_G2_1, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.275]}
+        - {allele_id: 58, locus_id: insect_G2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.225]}
+        - {allele_id: 59, locus_id: insect_G2_2, effect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.275]}
+        founder_frequencies:
+          P1:
+            plant_x_N_1:
+            - allele_id: 0
+              frequency: 0.5
+            - allele_id: 1
+              frequency: 0.5
+            plant_x_N_2:
+            - allele_id: 2
+              frequency: 0.5
+            - allele_id: 3
+              frequency: 0.5
+            plant_x_S_1:
+            - allele_id: 4
+              frequency: 0.5
+            - allele_id: 5
+              frequency: 0.5
+            plant_x_S_2:
+            - allele_id: 6
+              frequency: 0.5
+            - allele_id: 7
+              frequency: 0.5
+            plant_x_V_1:
+            - allele_id: 8
+              frequency: 0.5
+            - allele_id: 9
+              frequency: 0.5
+            plant_x_V_2:
+            - allele_id: 10
+              frequency: 0.5
+            - allele_id: 11
+              frequency: 0.5
+            plant_Z_1:
+            - allele_id: 44
+              frequency: 0.5
+            - allele_id: 45
+              frequency: 0.5
+            plant_Z_2:
+            - allele_id: 46
+              frequency: 0.5
+            - allele_id: 47
+              frequency: 0.5
+            plant_VOC1_1:
+            - allele_id: 48
+              frequency: 0.5
+            - allele_id: 49
+              frequency: 0.5
+            plant_VOC1_2:
+            - allele_id: 50
+              frequency: 0.5
+            - allele_id: 51
+              frequency: 0.5
+          H1:
+            insect_met_E1_1:
+            - allele_id: 12
+              frequency: 0.5
+            - allele_id: 13
+              frequency: 0.5
+            insect_met_E1_2:
+            - allele_id: 14
+              frequency: 0.5
+            - allele_id: 15
+              frequency: 0.5
+            insect_met_E2_1:
+            - allele_id: 16
+              frequency: 0.5
+            - allele_id: 17
+              frequency: 0.5
+            insect_met_E2_2:
+            - allele_id: 18
+              frequency: 0.5
+            - allele_id: 19
+              frequency: 0.5
+            insect_met_mu1_1:
+            - allele_id: 20
+              frequency: 0.5
+            - allele_id: 21
+              frequency: 0.5
+            insect_met_mu1_2:
+            - allele_id: 22
+              frequency: 0.5
+            - allele_id: 23
+              frequency: 0.5
+            insect_met_mu2_1:
+            - allele_id: 24
+              frequency: 0.5
+            - allele_id: 25
+              frequency: 0.5
+            insect_met_mu2_2:
+            - allele_id: 26
+              frequency: 0.5
+            - allele_id: 27
+              frequency: 0.5
+            insect_sense_E1_1:
+            - allele_id: 28
+              frequency: 0.5
+            - allele_id: 29
+              frequency: 0.5
+            insect_sense_E1_2:
+            - allele_id: 30
+              frequency: 0.5
+            - allele_id: 31
+              frequency: 0.5
+            insect_sense_E2_1:
+            - allele_id: 32
+              frequency: 0.5
+            - allele_id: 33
+              frequency: 0.5
+            insect_sense_E2_2:
+            - allele_id: 34
+              frequency: 0.5
+            - allele_id: 35
+              frequency: 0.5
+            insect_sense_mu1_1:
+            - allele_id: 36
+              frequency: 0.5
+            - allele_id: 37
+              frequency: 0.5
+            insect_sense_mu1_2:
+            - allele_id: 38
+              frequency: 0.5
+            - allele_id: 39
+              frequency: 0.5
+            insect_sense_mu2_1:
+            - allele_id: 40
+              frequency: 0.5
+            - allele_id: 41
+              frequency: 0.5
+            insect_sense_mu2_2:
+            - allele_id: 42
+              frequency: 0.5
+            - allele_id: 43
+              frequency: 0.5
+            insect_G1_1:
+            - allele_id: 52
+              frequency: 0.5
+            - allele_id: 53
+              frequency: 0.5
+            insect_G1_2:
+            - allele_id: 54
+              frequency: 0.5
+            - allele_id: 55
+              frequency: 0.5
+            insect_G2_1:
+            - allele_id: 56
+              frequency: 0.5
+            - allele_id: 57
+              frequency: 0.5
+            insect_G2_2:
+            - allele_id: 58
+              frequency: 0.5
+            - allele_id: 59
+              frequency: 0.5
+      plant_sizes: [40]
+      resource_capacity:
+        P1: 1.0
+      plant_offspring_lambda:
+        P1: 2.0
+      insect_sizes: [40]
+      plant_competition_alpha:
+        P1:
+          P1: 0.02
+      observation_reference_traits:
+        plant_chemical_traits:
+        - [0.25, 0.65, 0.5, 0.5, 0.25]
+        - [0.65, 0.25, 0.5, 0.5, 0.65]
+        reference_ids: [chem_A, chem_B]
+    input_sources:
+      species: {path: evo_sim/models/plant_insect/inputs/current/single_species.csv, sha256: fd513243d5cb45f29e1825b41f5c320a71511b5309c0ade9585c4f69b1f23ffa}
+      competition: {path: evo_sim/models/plant_insect/inputs/current/single_competition.csv, sha256: cc93db7315161e611e890f880464f61666f9ac2ad1b73ab8274d5bc82b63a7ea}
+      alleles: {path: evo_sim/models/plant_insect/inputs/current/alleles.csv, sha256: b8931f0a7af5f30e9d4f94a07a46c031b33810cba431c502e5ca5e566b19aa95}
+      founder_frequencies: {path: evo_sim/models/plant_insect/inputs/current/single_founder_frequencies.csv, sha256: 9b104fe81cde396636425a7c310274f02994264f074d33158aea6c0a769438e5}
+      reference_traits: {path: evo_sim/models/plant_insect/inputs/current/reference_traits.csv, sha256: ee2e953187106d6df0ed9e59e5af5319b97115876007e36899349406eefa958c}
+    batch:
+      purpose: Current single compatibility-pool mutation and recombination controls; illustrative only.
+      replicates: 1
+      cases:
+      - name: qtl_mutating
+        overrides: {}
+      - name: mutation_off
+        overrides:
+          genetics:
+            mutation_enabled:
+              plant: false
+              insect: false
+  demographic_sensitivity:
+    extends: current
+    simulation_metadata:
+      num_steps_per_episode: 200
+    batch:
+      purpose: Prespecified 200-generation K=10 demographic sensitivity; theoretical, not calibration.
+      cases:
+      - name: baseline
+        overrides: {}
+      - name: damage_off
+        overrides:
+          plant_demography:
+            defoliation_mortality_rate: 0.0
+      - name: damage_half
+        overrides:
+          plant_demography:
+            defoliation_mortality_rate: 0.06931471805599453
+      - name: recovery_half
+        overrides:
+          plant_demography:
+            resource_recovery_rate: 0.34657359027997264
+      - name: recovery_double
+        overrides:
+          plant_demography:
+            resource_recovery_rate: 1.3862943611198906
+      - name: competition_radius_zero
+        overrides:
+          spatial:
+            competition_radius: 0
+      - name: plants_only
+        overrides:
+          insect_sizes: [0]
+  initial_conditions:
+    extends: current_base
+    simulation_metadata:
+      num_steps_per_episode: 0
+    batch:
+      purpose: Nonoverlapping-cohort initial spatial and resource diagnosis; zero population updates
+      replicates: 4
+      cases:
+      - name: P20_H60
+        overrides:
+          plant_sizes: [10, 10]
+          insect_sizes: [60]
+      - name: P20_H6
+        overrides:
+          plant_sizes: [10, 10]
+          insect_sizes: [6]
+      - name: P60_H60
+        overrides:
+          plant_sizes: [30, 30]
+          insect_sizes: [60]
+      - name: P100_H60
+        overrides:
+          plant_sizes: [50, 50]
+          insect_sizes: [60]
+      - name: P20_H0
+        overrides:
+          plant_sizes: [10, 10]
+          insect_sizes: [0]
+      - name: P60_H0
+        overrides:
+          plant_sizes: [30, 30]
+          insect_sizes: [0]
+      - name: P100_H0
+        overrides:
+          plant_sizes: [50, 50]
+          insect_sizes: [0]
+  review_diagnostics:
+    extends: ten_plant_types
+    simulation_metadata:
+      num_steps_per_episode: 300
+    batch:
+      purpose: Prespecified finite-horizon review diagnostics, not calibration or proof of stable coexistence. Each spatial case changes one radius
+        from the mutation-off baseline. Radius 5 covers the periodic 10x10 habitat; global host search still samples at most 8 candidates.
+      cases:
+      - name: baseline
+        overrides: {}
+      - name: mutation_on
+        overrides:
+          genetics:
+            mutation_enabled:
+              plant: true
+              insect: true
+      - name: plants_only
+        overrides:
+          insect_sizes: [0]
+      - name: plants_only_mutation_on
+        overrides:
+          insect_sizes: [0]
+          genetics:
+            mutation_enabled:
+              plant: true
+              insect: true
+      - name: global_host_search
+        overrides:
+          spatial:
+            search_radius: 5
+      - name: global_insect_mating
+        overrides:
+          sexual_reproduction:
+            insect_mate_radius: 5
+      - name: wide_insect_dispersal
+        overrides:
+          spatial:
+            insect_dispersal_radius: 5
+  # Model-axis conversion and matched recruitment data are still required.
+  pieris_brassicae_oenin:
+    extends: current_base
+    parameters:
+      model_version: 0.1.14
+      chemical_processing:
+        toxicity_weights: [0, 0]
+        antinutrition_weights: [0, 0]
+        nutrition_exponent: null
+        feeding_response:
+          antifeedant:
+            axis: null
+            ec50: null  # EC50 in model-axis units, after concentration calibration.
+            slope: 1.0708363522086404
+            source: https://edepot.wur.nl/206170#page=157
+          recruitment:
+            midpoint: null
+            slope: null
+            upper: null
+            source: null
+    calibration_evidence:
+      intake_dataset: van Loon (1988), chapter 6, page 157, table 4, experiment 2
+      dose_response_model: Ritz et al. (2015), equation 2
+      dose_response_model_source: https://doi.org/10.1371/journal.pone.0146021
+      compound: oenin (malvidin 3-O-glucoside chloride)
+      insect: Pieris brassicae
+      larval_instar: 5
+      diet: semisynthetic diet with added oenin
+      feeding_window_hours: 96
+      assayed_concentration_range_mM: [0, 6.25]
+      assayed_concentrations_mM: [0, 1, 2.5, 6.25]
+      larvae_per_concentration: 9
+      fit_method: weighted nonlinear least squares using published group standard errors
+      reference_dry_intake_mg_per_larva_per_window: 348.19720156764697
+      ec50_mM: 5.508048354507033
+      ec50_mM_approximate_95_ci: [4.2128827523548535, 7.201386428005724]
+      slope_approximate_95_ci: [0.8109720089317171, 1.4139704953837158]
+
+# Observation parameters only.
+analysis:
+  lineages:
+    distance_threshold: 0.25
+    minimum_cluster_size: 2
+    persistence_generations: 3

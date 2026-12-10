@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import numpy as np
 
 from evo_sim.core.config import merge_config
@@ -8,8 +6,7 @@ from evo_sim.models.plant_insect.config.schema import Config
 
 
 def test_ten_plant_type_design():
-    path = Path(__file__).parents[2] / "evo_sim/models/plant_insect/configs/ten_plant_types.yaml"
-    design = read_config(path)
+    design = read_config("ten_plant_types")
     params = dict(design["parameters"], generations=30)
     cases = design["batch"]["cases"]
     assert design["simulation_metadata"]["num_steps_per_episode"] == 30

@@ -17,12 +17,10 @@ from evo_sim.models.plant_insect.audit.run import audit_run
 from evo_sim.models.plant_insect.config.loader import read_config
 from evo_sim.models.plant_insect.config.schema import Config, config_payload
 
-CONFIGS = Path(__file__).resolve().parents[2] / "evo_sim/models/plant_insect/configs"
-
 
 def test_demographic_design_preserves_baseline_and_single_factor_cases():
-    baseline = read_config(CONFIGS / "current.yaml")
-    design = read_config(CONFIGS / "demographic_sensitivity.yaml")
+    baseline = read_config("current")
+    design = read_config("demographic_sensitivity")
     assert design["parameters"] == baseline["parameters"]
     assert design["simulation_metadata"]["num_steps_per_episode"] == 200
     assert design["batch"]["replicates"] == 4
@@ -71,7 +69,7 @@ def test_finite_horizon_coexistence_keeps_loss_and_unknown_separate():
 
 
 def test_demographic_summary_separates_reference_deficit_from_size_and_counts_cycle_losses():
-    parameters = read_config(CONFIGS / "current.yaml")["parameters"]
+    parameters = read_config("current")["parameters"]
     parameters["generations"] = 2
     parameters = config_payload(Config(**parameters))
     with TemporaryDirectory() as temporary:
@@ -232,8 +230,8 @@ def test_demographic_summary_separates_reference_deficit_from_size_and_counts_cy
 
 
 def test_review_diagnostic_design_preserves_baseline_and_declares_each_intervention():
-    baseline = read_config(CONFIGS / "current.yaml")
-    design = read_config(CONFIGS / "review_diagnostics.yaml")
+    baseline = read_config("current")
+    design = read_config("review_diagnostics")
     assert design["parameters"] == baseline["parameters"]
     assert design["simulation_metadata"]["num_steps_per_episode"] == 300
     assert design["batch"]["replicates"] == 4
@@ -257,7 +255,7 @@ def test_readers_reject_old_invalid_run_and_empty_batch():
     with TemporaryDirectory() as temporary:
         root = Path(temporary)
         status = dict(status="invalid_parameter")
-        parameters = read_config(CONFIGS / "current.yaml")["parameters"]
+        parameters = read_config("current")["parameters"]
         parameters["model_version"] = "0.1.9"
         parameters["generations"] = 2
         (root / "metadata.json").write_text(

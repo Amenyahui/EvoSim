@@ -1,16 +1,16 @@
 """Read-only operational QTL clusters, ancestry events and stage-explicit event networks.
 
-Run with --input <batch> --design <observation.yaml>. Outputs are confined to the
+Run with --input <batch>; thresholds come from config.yaml. Outputs are confined to the
 batch's data/summary/lineages directory. These clusters are not confirmed species.
 """
 
+import hashlib
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import yaml
 
 from evo_sim.core.io import atomic_csv
 from evo_sim.models.plant_insect.analysis import lineage_observations
@@ -23,6 +23,7 @@ from evo_sim.models.plant_insect.analysis.common import (
     sha256,
     write_json,
 )
+from evo_sim.models.plant_insect.config.loader import read_analysis_config
 from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS
 
 UNASSIGNED = "unassigned"
@@ -45,11 +46,7 @@ TABLE_COLUMNS = {
 
 def read_design(design):
     """Validate the three observation-only thresholds; no implicit defaults."""
-    values = (
-        dict(design)
-        if isinstance(design, dict)
-        else yaml.safe_load(Path(design).read_text(encoding="utf-8"))
-    )
+    values = design
     keys = {"distance_threshold", "minimum_cluster_size", "persistence_generations"}
     if not isinstance(values, dict) or set(values) != keys:
         raise ValueError(f"lineage design requires exactly {sorted(keys)}")
@@ -568,7 +565,9 @@ def summarize(batch, design, ancestry_reference_generation=None):
             observation_helper_sha256=sha256(Path(lineage_observations.__file__)),
             ancestry_reference_generation=ancestry_reference_generation,
             design=settings,
-            design_sha256=sha256(design) if not isinstance(design, dict) else None,
+            design_sha256=hashlib.sha256(
+                json.dumps(settings, sort_keys=True).encode("utf-8")
+            ).hexdigest(),
             input_sha256=inputs,
             biological_species_confirmed=False,
             distance="1 - locuswise maximum matching allele copies / (2 * number of loci)",
@@ -598,10 +597,9 @@ def summarize(batch, design, ancestry_reference_generation=None):
 
 def main():
     parser = batch_parser(__doc__)
-    parser.add_argument("--design", type=Path, required=True)
     parser.add_argument("--ancestry-reference-generation", type=int)
     args = parser.parse_args()
-    summarize(args.input, args.design, args.ancestry_reference_generation)
+    summarize(args.input, read_analysis_config("lineages"), args.ancestry_reference_generation)
 
 
 if __name__ == "__main__":

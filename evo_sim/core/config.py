@@ -1,4 +1,4 @@
-"""Read safe YAML; experiment files may extend a shared model configuration."""
+"""Read and merge YAML configuration mappings."""
 
 from copy import deepcopy
 from pathlib import Path
@@ -19,29 +19,10 @@ def merge_config(base, overrides):
     return result
 
 
-def read_config(path, _parents=(), *, input_loader=None):
-    path = Path(path).resolve()
-    if path in _parents:
-        raise ValueError("Cyclic configuration inheritance")
-    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+def read_config(path):
+    config = yaml.load(
+        Path(path).read_text(encoding="utf-8"), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+    )
     if not isinstance(config, dict):
         raise ValueError("Configuration must be a mapping")
-    parent = config.pop("extends", None)
-    base = (
-        read_config(path.parent / parent, (*_parents, path), input_loader=input_loader)
-        if parent is not None
-        else {}
-    )
-    files = config.pop("input_files", None)
-    if files is not None:
-        if input_loader is None:
-            raise ValueError("CSV inputs require the model configuration reader")
-        parameters = merge_config(base.get("parameters", {}), config.get("parameters", {}))
-        base["parameters"], sources = input_loader(files, path.parent, parameters)
-        base["input_sources"] = {**base.get("input_sources", {}), **sources}
-    for key, value in config.items():
-        if key in ("simulation_metadata", "parameters", "batch"):
-            base[key] = merge_config(base.get(key, {}), value)
-        else:
-            base[key] = deepcopy(value)
-    return base
+    return config

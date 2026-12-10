@@ -10,7 +10,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pandas as pd
-import yaml
 
 from evo_sim.models.plant_insect import Config, get_runner, simulate
 from evo_sim.models.plant_insect.analysis.common import Batch
@@ -23,7 +22,7 @@ from evo_sim.models.plant_insect.batch import COLUMNS, run, save_result
 from evo_sim.models.plant_insect.config.schema import config_payload
 
 ROOT = Path(__file__).resolve().parents[2]
-CONFIG = ROOT / "evo_sim/models/plant_insect/configs/current_single_ancestor.yaml"
+CONFIG = "current_single_ancestor"
 
 
 def small_config(**changes):
@@ -137,20 +136,12 @@ def test_storage_budget_includes_initial_terminal_and_zero_birth_snapshots():
 
 
 def test_missing_backend_cli_and_strict_execution_acceptance():
-    config = get_runner(CONFIG).config
-    config["parameters"] = config_payload(small_config())
-    config["parameters"].pop("generations")
-    config["simulation_metadata"]["num_steps_per_episode"] = 1
-    config["batch"] = dict(replicates=1, cases=[dict(name="missing", overrides={})])
     env = dict(os.environ, EVOSIM_SLIM="missing_evosim_slim_binary")
     with TemporaryDirectory() as tmp:
-        path = Path(tmp)
-        config_file = path / "missing.yaml"
-        config_file.write_text(yaml.safe_dump(config), encoding="utf-8")
-        output = path / "batch"
-        command = [sys.executable, "-m", "evo_sim.models.plant_insect.batch"]
+        output = Path(tmp) / "batch"
+        command = [sys.executable, "-m", "evo_sim"]
         failed = subprocess.run(
-            command + ["--config", str(config_file), "--out", str(output)],
+            command + ["--scenario", CONFIG, "--out", str(output)],
             env=env,
             cwd=ROOT,
             capture_output=True,
@@ -158,6 +149,7 @@ def test_missing_backend_cli_and_strict_execution_acceptance():
             check=False,
         )
         assert failed.returncode != 0
+        assert (output / "data/status.json").is_file(), (failed.stdout, failed.stderr)
         status = json.loads((output / "data/status.json").read_text(encoding="utf-8"))
         assert not status["execution_success"] and status["status"] == "failed"
         report = audit(output, min_transitions=1)

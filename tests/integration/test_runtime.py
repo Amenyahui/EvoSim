@@ -2,13 +2,10 @@
 
 from copy import deepcopy
 from dataclasses import replace
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import numpy as np
 import pandas as pd
 
-from evo_sim.core.config import read_config
 from evo_sim.models.plant_insect import get_runner, simulate
 from evo_sim.models.plant_insect.config.schema import Config
 from tests.support import config as tiny
@@ -71,12 +68,3 @@ def test_config_validation():
         assert "adult/larval" in str(error)
     else:
         raise AssertionError("Historical lifecycle accepted under v0.1.6")
-    with TemporaryDirectory() as tmp:
-        p = Path(tmp) / "cycle.yaml"
-        p.write_text("extends: cycle.yaml")
-        try:
-            read_config(p)
-        except ValueError:
-            pass
-        else:
-            raise AssertionError("Cyclic configuration accepted")

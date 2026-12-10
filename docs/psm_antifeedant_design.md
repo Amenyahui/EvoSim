@@ -2,7 +2,7 @@
 
 本次科学修改要求独立标定拒食和营养招募。默认入口继续执行已发布的
 v0.1.13。v0.1.14 要求两条曲线的拟合参数和数据出处。
-[大菜粉蝶 oenin 配置](../evo_sim/models/plant_insect/configs/calibration/pieris_brassicae_oenin.yaml)
+[主 YAML](../evo_sim/models/plant_insect/config.yaml) 的 `pieris_brassicae_oenin` 方案
 记录了实验单位下的拒食拟合。模型 PSM 轴和浓度换算尚缺，招募参数也未标定。
 拟合条件和准确出处见[参数表](parameters.md#v0114-拒食与招募标定)。
 

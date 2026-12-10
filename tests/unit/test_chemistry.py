@@ -1,4 +1,4 @@
-"""Independent PSM/VOC axes, costs, QTL widths and CSV boundaries."""
+"""Independent PSM/VOC axes, costs, QTL widths."""
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,7 +11,6 @@ from evo_sim.models.plant_insect.batch import save_result
 from evo_sim.models.plant_insect.biology.genetics.qtl import GeneticState
 from evo_sim.models.plant_insect.biology.plants import chemistry
 from evo_sim.models.plant_insect.biology.plants import defense as _defense
-from evo_sim.models.plant_insect.config.input_loader import load_inputs
 from tests.support import config, raises
 
 
@@ -84,17 +83,3 @@ def test_qtl_shapes_native_inheritance_and_chemical_audit():
             and checked["contribution_audit"]
             and checked["max_overrun"] == 0
         )
-
-
-def test_chemical_csv_requires_empty_unused_plant_coordinates():
-    c = config()
-    parameters = dict(n=2, B=None, mapping="independent_psm_voc", genetics=c.genetics)
-    locus = c.genetics["loci"][0]["locus_id"]
-    with TemporaryDirectory() as temporary:
-        path = Path(temporary) / "a.csv"
-        header = "allele_id,locus_id," + ",".join(f"effect_{axis}" for axis in range(10)) + "\n"
-        path.write_text(header + f"0,{locus},0.1,0,0,0,0,,,,,\n")
-        loaded, _ = load_inputs(dict(alleles="a.csv"), path.parent, parameters)
-        assert loaded["genetics"]["alleles"][0]["effect"] == [0.1, 0, 0, 0, 0]
-        path.write_text(header + f"0,{locus},0.1,0,0,0,0,0,,,,\n")
-        raises(lambda: load_inputs(dict(alleles="a.csv"), path.parent, parameters))

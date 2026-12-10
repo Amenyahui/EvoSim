@@ -417,14 +417,17 @@ def run(spec, out=None, *, runtime_config=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--scenario", help="Experiment name in config.yaml (default: current)")
     parser.add_argument(
         "--out",
         type=Path,
         help="Default: codex/validation/v<version>/run<N>; specify results/ explicitly for research experiments",
     )
     args = parser.parse_args()
-    config = read_config(args.config)
+    try:
+        config = read_config(args.scenario)
+    except ValueError as error:
+        parser.error(str(error))
     spec = dict(
         config["batch"],
         base=dict(

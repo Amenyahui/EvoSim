@@ -8,7 +8,7 @@
 ## 运行、审计和汇总
 
 ```powershell
-python -m evo_sim --config evo_sim/models/plant_insect/configs/current.yaml
+python -m evo_sim --scenario current
 python -m evo_sim.models.plant_insect.audit --input <batch> --require-success --min-transitions 1
 python -m evo_sim.models.plant_insect.analysis.summarize_lifecycle --input <batch> --sensitivity
 python -m evo_sim.models.plant_insect.analysis.summarize_qtl_run --input <batch>
@@ -169,7 +169,7 @@ Ruff检查及119个Python文件的格式检查通过；[验收断言与源码定
 [基线反事实测试](../tests/scientific/test_baseline_counterfactuals.py)使用输入CSV中已有的
 等位基因；每次只替换一位母本的一个QTL的两个同源拷贝，其余亲本、非目标坐标与环境
 固定。默认突变开关、突变率、等位基因效应、成本、恢复率和基础繁殖系数λ均未调整。
-具体配置为已有的 `configs/current_base.yaml`（λP=2、λegg=4、突变启用），
+具体配置为已有的 `config.yaml` 的 `current_base`（λP=2、λegg=4、突变启用），
 不是默认十类植物实验；本次只在该配置下构造最小个体对照。
 同大小的遗传见证配对使用相同双亲角色、SLiM种子和子代数，验证目标坐标差异传递，
 同时验证非目标子代坐标相同。母本目标差异为0.05，对共同低值父本的子代差异为0.025。
