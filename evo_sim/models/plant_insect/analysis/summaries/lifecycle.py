@@ -10,13 +10,14 @@ from evo_sim.models.plant_insect.analysis.common import (
     run_path,
 )
 from evo_sim.models.plant_insect.audit.run import audit_run
+from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS
 
 
 def prepare_diagnostics(batch):
     """Reuse stage-neutral trait/genetic summaries; add adult endpoints and larval resource shares."""
     from evo_sim.models.plant_insect.analysis.summaries.qtl import summarize as summarize_genetics
 
-    assert read_settings(batch.path)["version"] == "0.1.13"
+    assert read_settings(batch.path)["version"] in MODEL_PROTOCOLS
     assert batch.audit["genetically_audited_runs"] == len(batch.status)
     if batch.status.generation.lt(1).any():
         raise ValueError(
@@ -96,7 +97,7 @@ def prepare_diagnostics(batch):
 
 def summarize(batch):
     settings = read_settings(batch)
-    if settings.get("version") != "0.1.13":
+    if settings.get("version") not in MODEL_PROTOCOLS:
         raise ValueError("summarize_lifecycle requires the current adult/larval ledgers")
     status = pd.read_csv(batch / "data/run_status.csv")
     assert read_audit(batch)["runs"] == len(status)
@@ -207,7 +208,7 @@ def summarize_sensitivity(path):
 
     path = Path(path)
     settings = read_settings(path)
-    if settings.get("version") != "0.1.13":
+    if settings.get("version") not in MODEL_PROTOCOLS:
         raise ValueError("summarize_sensitivity requires the current model protocol")
     spec = settings["spec"]
     horizon = int(spec["base"]["generations"])

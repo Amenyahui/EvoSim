@@ -45,6 +45,9 @@ Iik=sum_r EIr*Tirk/(idle+sum_j Tirj)。I解释为摄入后的有效化学处理�
 
 ## 实际摄入、化学暴露与幼虫存活
 
+下述营养幂函数属于已发布的 v0.1.13。v0.1.14 使用
+[有独立校准来源的取食和招募剂量反应](psm_antifeedant_design.md)。
+
 每只成功产卵幼虫的实际食物需求 d_i=dmax_i，与PSM和I无关。
 同株需求 T_p=sum_i d_i，gamma_p=min(1,B_before/T_p)（无需求时1），
 x_i=gamma_p*d_i，g_i=x_i/dmax_i。按原比例分配器执行含舍入预算纠偏的同时分享。

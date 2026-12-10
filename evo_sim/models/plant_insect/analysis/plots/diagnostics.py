@@ -21,6 +21,8 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Polygon
 from matplotlib.ticker import MaxNLocator
 
+from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS
+
 C = {
     "P1": "#326955",
     "P2": "#92B56D",
@@ -1080,9 +1082,9 @@ def main():
         plot_lineages(batch, a.out or batch.path / "figures/lineages", a.dpi)
         return
     version = read_settings(a.input).get("version")
-    if version != "0.1.13":
+    if version not in MODEL_PROTOCOLS:
         raise ValueError(
-            "Current diagnostics require model protocol 0.1.13; use frozen history for old results"
+            "Current diagnostics require model protocol 0.1.13 or 0.1.14; use frozen history for old results"
         )
     batch = Batch.open(a.input)
     out = a.out or batch.path / "figures"
@@ -1104,7 +1106,7 @@ def main():
     )
     GRID = tuple(meta["config"]["spatial"]["grid_shape"])
     raw_inputs = {}
-    if version == "0.1.13":
+    if version in MODEL_PROTOCOLS:
         for run in batch.status.itertuples(index=False):
             folder = run_path(batch.path, run.case, run.replicate)
             metadata = folder / "metadata.json"

@@ -9,6 +9,7 @@ from pathlib import Path
 import pandas as pd
 
 from evo_sim.models.plant_insect.audit.run import report_directory
+from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS
 
 
 def audit_file(batch):
@@ -49,9 +50,9 @@ class Batch:
     def open(cls, batch):
         """Load and check shared batch metadata once; create only the summary directory."""
         path = Path(batch).resolve()
-        if read_settings(path).get("version") != "0.1.13":
+        if read_settings(path).get("version") not in MODEL_PROTOCOLS:
             raise ValueError(
-                "Current analysis requires model protocol 0.1.13; use frozen history for old results"
+                "Current analysis requires model protocol 0.1.13 or 0.1.14; use frozen history for old results"
             )
         audit = read_audit(path)
         status = pd.read_csv(path / "data" / "run_status.csv")

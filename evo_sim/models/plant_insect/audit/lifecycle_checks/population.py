@@ -12,7 +12,13 @@ from .events import (
     compare,
     distance,
 )
-from .feeding import chemical_outcomes, contact_probability, module_choice, module_profiles
+from .feeding import (
+    chemical_outcomes,
+    contact_probability,
+    module_choice,
+    module_profiles,
+    reconstructed_demand,
+)
 from .resources import vector
 
 
@@ -169,7 +175,8 @@ def audit_snapshot_summaries(path, c, states, catalog, phenotype):
         maximum = np.broadcast_to(
             vector(c.max_feeding_demand, state["insect_species"], "H")[:, None], (len(I), len(D))
         )
-        q = chemical_outcomes(D[None, :, :], I[:, None, :], maximum, maximum, c)[
+        demand = reconstructed_demand(D[None, :, :], maximum, c)
+        q = chemical_outcomes(D[None, :, :], I[:, None, :], demand, maximum, c)[
             "survival_probability"
         ]
         close(state["reference_p"], probability, ("reference choice", t))

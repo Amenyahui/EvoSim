@@ -5,6 +5,23 @@ import numpy as np
 from evo_sim.models.plant_insect.biology.plants import defense
 
 
+def log_logistic(exposure, midpoint, slope):
+    """Zero-to-one form of Ritz et al. (2015), doi:10.1371/journal.pone.0146021."""
+    with np.errstate(divide="ignore", over="ignore"):
+        logits = slope * (np.log(exposure) - np.log(midpoint))
+    return np.exp(-np.logaddexp(0, -logits))
+
+
+def feeding_demand(PSM, maximum, spec):
+    """Apply the fitted intake curve for the calibrated PSM axis, when present."""
+    response = spec.get("feeding_response")
+    if response is None:
+        return maximum
+    fit = response["antifeedant"]
+    concentration = PSM[..., ("PSM1", "PSM2").index(fit["axis"])]
+    return maximum * log_logistic(concentration, fit["ec50"], -fit["slope"])
+
+
 def chemical_survival(PSM, processing, intake, maximum, spec):
     """Post-ingestion loads in abstract mass units and dimensionless survival components.
 
@@ -42,8 +59,13 @@ def chemical_survival(PSM, processing, intake, maximum, spec):
     residual = dose - processed
     antinutrient = dose.copy()
     g = intake / maximum
-    nutrition = np.zeros_like(g)
-    np.power(g, spec["nutrition_exponent"], out=nutrition, where=g > 0)
+    response = spec.get("feeding_response")
+    if response is None:
+        nutrition = np.zeros_like(g)
+        np.power(g, spec["nutrition_exponent"], out=nutrition, where=g > 0)
+    else:
+        fit = response["recruitment"]
+        nutrition = fit["upper"] * log_logistic(g, fit["midpoint"], fit["slope"])
     with np.errstate(over="ignore"):
         toxicity = np.exp(-(residual * np.asarray(spec["toxicity_weights"])).sum(axis=-1))
         antinutrition = np.exp(
@@ -66,7 +88,7 @@ def founder_feeding_diagnostics(D, I, capacity, dmax, spec):
     """Counterfactual single-larva exposure, without encounters, competition or RNG."""
     probabilities = []
     for processing, maximum in zip(I, dmax, strict=True):
-        intake = np.minimum(capacity, maximum)
+        intake = np.minimum(capacity, feeding_demand(D, maximum, spec))
         probabilities.extend(
             chemical_survival(D, processing, intake, np.full(len(D), maximum), spec)[
                 "survival_probability"
@@ -80,8 +102,8 @@ def founder_feeding_diagnostics(D, I, capacity, dmax, spec):
     )
 
 
-def allocate_resources(host, capacity, dmax):
-    """Proportional sharing of actual food demand; chemical traits do not affect demand."""
+def allocate_resources(host, capacity, dmax, *, adjusted=None):
+    """Share stock proportionally to the supplied demand within the reference maximum."""
     host = np.asarray(host)
     capacity, dmax = (np.asarray(x, dtype=float) for x in (capacity, dmax))
     if (
@@ -100,9 +122,17 @@ def allocate_resources(host, capacity, dmax):
         raise ValueError("resource must be nonnegative; demand must be positive; both finite")
     if ((host < -1) | (host >= len(capacity))).any():
         raise ValueError("host indices outside [-1,n_plants)")
+    requested = dmax if adjusted is None else np.asarray(adjusted, dtype=float)
+    if (
+        requested.shape != dmax.shape
+        or not np.isfinite(requested).all()
+        or (requested < 0).any()
+        or (requested > dmax).any()
+    ):
+        raise ValueError("adjusted feeding demand must be between zero and dmax")
     found = host >= 0
     demand = np.zeros(len(host))
-    demand[found] = dmax[found]
+    demand[found] = requested[found]
     with np.errstate(over="ignore"):
         total = np.bincount(host[found], weights=demand[found], minlength=len(capacity))
     if not np.isfinite(total).all():
@@ -167,12 +197,13 @@ def settle_feeding(
 ):
     """Return larval survival plus separate maternal output and plant fitness diagnostics."""
     found = host >= 0
-    allocation = allocate_resources(host, capacity, dmax)
     concentrations = np.zeros((len(I), 2))
     concentrations[found] = D[host[found]]
+    demand = feeding_demand(concentrations, dmax, c.chemical_processing)
+    allocation = allocate_resources(host, capacity, dmax, adjusted=demand)
     exposure = chemical_survival(concentrations, I, allocation["x"], dmax, c.chemical_processing)
     unlimited = chemical_survival(
-        D[host[found]], I[found], dmax[found], dmax[found], c.chemical_processing
+        concentrations[found], I[found], demand[found], dmax[found], c.chemical_processing
     )["survival_probability"]
     q = np.full(len(I), np.nan)
     q[found] = unlimited

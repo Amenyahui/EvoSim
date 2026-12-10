@@ -52,6 +52,22 @@ def contact_probability(PSM, traits, c):
     return np.exp(-np.logaddexp(0, -utility))
 
 
+def dose_response(exposure, midpoint, slope):
+    with np.errstate(divide="ignore", over="ignore"):
+        z = slope * (np.log(exposure) - np.log(midpoint))
+    tail = np.exp(-np.abs(z))
+    return np.where(z >= 0, 1.0, tail) / (1.0 + tail)
+
+
+def reconstructed_demand(PSM, maximum, c):
+    response = c.chemical_processing.get("feeding_response")
+    if response is None:
+        return maximum
+    fit = response["antifeedant"]
+    axis = int(fit["axis"] == "PSM2")
+    return maximum * dose_response(PSM[..., axis], fit["ec50"], -fit["slope"])
+
+
 def chemical_outcomes(PSM, processing, intake, maximum, c):
     """Independently reconstruct dose, processing, hazards and nutritional survival."""
     spec = c.chemical_processing
@@ -60,8 +76,13 @@ def chemical_outcomes(PSM, processing, intake, maximum, c):
     processed = np.minimum(dose, capacity)
     residual = dose - processed
     g = np.asarray(intake) / maximum
-    nutrition = np.zeros_like(g)
-    np.power(g, spec["nutrition_exponent"], out=nutrition, where=g > 0)
+    response = spec.get("feeding_response")
+    if response is None:
+        nutrition = np.zeros_like(g)
+        np.power(g, spec["nutrition_exponent"], out=nutrition, where=g > 0)
+    else:
+        fit = response["recruitment"]
+        nutrition = fit["upper"] * dose_response(g, fit["midpoint"], fit["slope"])
     toxicity = np.exp(-(residual * np.asarray(spec["toxicity_weights"])).sum(axis=-1))
     antinutrition = np.exp(-(dose * np.asarray(spec["antinutrition_weights"])).sum(axis=-1))
     return dict(

@@ -1,8 +1,11 @@
 """Configuration for the current model protocol."""
 
 from dataclasses import asdict, dataclass
+from urllib.parse import urlsplit
 
 import numpy as np
+
+MODEL_PROTOCOLS = ("0.1.13", "0.1.14")
 
 
 def species_units(value, sizes, name, allow_zero=False):
@@ -205,6 +208,37 @@ def numeric(value, name, positive=False):
     return value
 
 
+def valid_reference(source):
+    if not isinstance(source, str):
+        return False
+    parsed = urlsplit(source)
+    return parsed.scheme == "https" and bool(parsed.hostname)
+
+
+def validate_feeding_response(response):
+    if not isinstance(response, dict) or set(response) != {"antifeedant", "recruitment"}:
+        raise ValueError("feeding_response requires antifeedant and recruitment fits")
+    fields = {
+        "antifeedant": {"axis", "ec50", "slope", "source"},
+        "recruitment": {"midpoint", "slope", "upper", "source"},
+    }
+    for name, required in fields.items():
+        fit = response[name]
+        if not isinstance(fit, dict) or set(fit) != required:
+            raise ValueError(f"feeding_response.{name} requires exactly {sorted(required)}")
+        if not valid_reference(fit["source"]):
+            raise ValueError(f"feeding_response.{name} requires an HTTPS data or study citation")
+        numeric(fit["slope"], f"{name}.slope", positive=True)
+    deterrence = response["antifeedant"]
+    recruitment = response["recruitment"]
+    if deterrence["axis"] not in ("PSM1", "PSM2"):
+        raise ValueError("antifeedant.axis must identify the calibrated PSM1 or PSM2 axis")
+    numeric(deterrence["ec50"], "antifeedant.ec50", positive=True)
+    numeric(recruitment["midpoint"], "recruitment.midpoint", positive=True)
+    if numeric(recruitment["upper"], "recruitment.upper", positive=True) > 1:
+        raise ValueError("recruitment.upper must be a probability in (0,1]")
+
+
 def normalized_bounds(value, name):
     bounds = np.asarray(value)
     if (
@@ -260,13 +294,13 @@ class Config(_ResourceConfig):
                 "nonnegative generations and record_every=1 required for full demographic audit"
             )
         if (
-            self.model_version != "0.1.13"
+            self.model_version not in MODEL_PROTOCOLS
             or self.life_history != "nonoverlapping_plants_larval_insects"
             or not isinstance(self.genetics, dict)
             or self.genetics.get("schema_version") != "slim-qtl-6"
         ):
             raise ValueError(
-                "current model_version=0.1.13 and slim-qtl-6 nonoverlapping life history required"
+                "model_version=0.1.13 or 0.1.14 and slim-qtl-6 nonoverlapping life history required"
             )
         if self.demography != DEMOGRAPHY or any(
             type(self.demography[k]) is not type(v) for k, v in DEMOGRAPHY.items()
@@ -405,13 +439,17 @@ class Config(_ResourceConfig):
             numeric(spec[key], key)
 
     def validate_ecology(self):
-        """Require explicit theoretical dose, nutritional and contact parameters."""
+        """Validate feeding fits and the explicit chemical and contact provenance."""
         processing = self.chemical_processing
         vectors = {"dose_scale", "processing_scale", "toxicity_weights", "antinutrition_weights"}
-        if not isinstance(processing, dict) or set(processing) != vectors | {
-            "nutrition_exponent",
-            "provenance",
-        }:
+        required = vectors | {"provenance"}
+        if self.model_version == "0.1.14":
+            required.add("feeding_response")
+            if isinstance(processing, dict) and processing.get("nutrition_exponent", False) is None:
+                required.add("nutrition_exponent")
+        else:
+            required.add("nutrition_exponent")
+        if not isinstance(processing, dict) or set(processing) != required:
             raise ValueError("complete chemical_processing parameters required")
         for name in vectors:
             values = np.asarray(processing[name])
@@ -424,14 +462,32 @@ class Config(_ResourceConfig):
                 raise ValueError(
                     f"chemical_processing.{name} requires two nonnegative finite coefficients"
                 )
-        numeric(processing["nutrition_exponent"], "nutrition_exponent")
+        if self.model_version == "0.1.14":
+            validate_feeding_response(processing["feeding_response"])
+        else:
+            numeric(processing["nutrition_exponent"], "nutrition_exponent")
         contact = self.contact_response
         if not isinstance(contact, dict) or set(contact) != {"intercept", "slope", "provenance"}:
             raise ValueError("contact_response requires intercept, slope and provenance")
         if type(contact["intercept"]) not in (int, float) or not np.isfinite(contact["intercept"]):
             raise ValueError("finite contact intercept required")
         numeric(contact["slope"], "contact slope")
-        for spec in (processing, contact):
+        if self.model_version == "0.1.14" and any(
+            any(processing[key]) for key in ("toxicity_weights", "antinutrition_weights")
+        ):
+            provenance = processing["provenance"]
+            if (
+                not isinstance(provenance, dict)
+                or provenance.get("kind") != "empirical_fit"
+                or not valid_reference(provenance.get("source"))
+            ):
+                raise ValueError(
+                    "active v0.1.14 chemical penalties require an empirical fit citation"
+                )
+            theoretical_specs = (contact,)
+        else:
+            theoretical_specs = (processing, contact)
+        for spec in theoretical_specs:
             provenance = spec["provenance"]
             if (
                 not isinstance(provenance, dict)

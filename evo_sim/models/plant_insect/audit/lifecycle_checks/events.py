@@ -6,7 +6,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from evo_sim.models.plant_insect.config.schema import Config, config_payload
+from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS, Config, config_payload
 
 
 def close(actual, expected, context):
@@ -96,7 +96,7 @@ def read_records(path, meta):
     assert __debug__, "scientific audits require assertions"
     c = Config(**meta["config"])
     c.validate()
-    assert c.model_version == meta["version"] == "0.1.13"
+    assert c.model_version == meta["version"] in MODEL_PROTOCOLS
     assert meta["genetics_version"] == c.genetics["schema_version"]
     assert meta["genetics_version"] == "slim-qtl-6"
     assert meta["ecology_rule_version"] == c.model_version

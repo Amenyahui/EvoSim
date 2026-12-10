@@ -23,6 +23,7 @@ from evo_sim.models.plant_insect.analysis.common import (
     sha256,
     write_json,
 )
+from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS
 
 UNASSIGNED = "unassigned"
 UNKNOWN = "unknown"
@@ -131,8 +132,11 @@ def _source(mapping, ident):
 def _summarize_run(folder, design, ancestry_reference_generation=None):
     """Return tables from one saved run without calling simulation functions."""
     metadata = json.loads((folder / "metadata.json").read_text(encoding="utf-8"))
-    if metadata["version"] != "0.1.13" or metadata.get("genetics_version") != "slim-qtl-6":
-        raise ValueError("lineages require current 0.1.13 / slim-qtl-6 saved ledgers")
+    if (
+        metadata["version"] not in MODEL_PROTOCOLS
+        or metadata.get("genetics_version") != "slim-qtl-6"
+    ):
+        raise ValueError("lineages require a supported model / slim-qtl-6 saved ledgers")
     hashes = {}
 
     def checked(name):
@@ -515,8 +519,8 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
 def summarize(batch, design, ancestry_reference_generation=None):
     """Summarize an audited v0.1.13 batch; return output tables for further inspection."""
     batch = batch if isinstance(batch, Batch) else Batch.open(Path(batch))
-    if read_settings(batch.path).get("version") != "0.1.13":
-        raise ValueError("lineages require a v0.1.13 batch")
+    if read_settings(batch.path).get("version") not in MODEL_PROTOCOLS:
+        raise ValueError("lineages require a supported model protocol")
     settings = read_design(design)
     collected, inputs, processing = defaultdict(list), {}, []
     for run in batch.status.itertuples(index=False):

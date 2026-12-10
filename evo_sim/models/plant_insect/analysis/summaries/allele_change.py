@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from evo_sim.models.plant_insect.analysis.common import sha256
+from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS
 
 FREQUENCIES = (
     "p_parent p_source_mixed p_parent_weighted p_gamete p_birth p_recruit p_retained p_next"
@@ -191,7 +192,7 @@ def decompose_run(path: Path) -> tuple[pd.DataFrame, dict[str, str]]:
     """Read a previously audited run; verify input hashes and preserve all raw files."""
     path = Path(path)
     meta = json.loads((path / "metadata.json").read_text(encoding="utf-8"))
-    if meta["version"] != "0.1.13":
+    if meta["version"] not in MODEL_PROTOCOLS:
         raise ValueError("current recorded QTL protocol required")
     files = ["offspring.csv", "gamete_transmissions.csv", "genetic_loci.csv"]
     snapshots = sorted((path / "snapshots").glob("g*.npz"))

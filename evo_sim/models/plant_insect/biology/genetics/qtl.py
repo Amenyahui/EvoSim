@@ -11,7 +11,7 @@ import numpy as np
 from evo_sim.core.runner import ComputationalLimit
 from evo_sim.models.plant_insect.biology import traits as modules
 from evo_sim.models.plant_insect.biology.genetics.slim_backend import SlimError, reproduce
-from evo_sim.models.plant_insect.config.schema import normalized_bounds, numeric
+from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS, normalized_bounds, numeric
 
 KINDS = ("plant", "insect")
 
@@ -66,7 +66,7 @@ def validate(c, K):
     if not isinstance(g, dict) or set(g) != required:
         raise ValueError("genetics requires the complete inline qtl schema; unknown keys rejected")
     if (
-        c.model_version != "0.1.13"
+        c.model_version not in MODEL_PROTOCOLS
         or c.mapping != "independent_psm_voc"
         or g["mode"] != "sexual_qtl"
         or g["schema_version"] != "slim-qtl-6"

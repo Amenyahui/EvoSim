@@ -22,6 +22,7 @@ from .lifecycle_checks.feeding import (
     contact_probability,
     module_choice,
     module_profiles,
+    reconstructed_demand,
 )
 from .lifecycle_checks.genetics import audit_children, read_genetics
 from .lifecycle_checks.population import audit_parents, audit_snapshot_summaries, check_population
@@ -272,12 +273,12 @@ def audit_run_lifecycle(path, meta):
         R = state["plant_resource"]
         K = vector(c.resource_capacity, pl, "P")
         dmax = vector(c.max_feeding_demand, child_hl, "H")
-        demand = dmax.copy()
+        demand = reconstructed_demand(D[hosts], dmax, c)
         total, gamma, x, X = resource_shares(hosts, demand, R)
         h = np.divide(X, R, out=np.zeros_like(X, dtype=float), where=R > 0)
         g = x / dmax
         exposure = chemical_outcomes(D[hosts], child_I, x, dmax, c)
-        q = chemical_outcomes(D[hosts], child_I, dmax, dmax, c)["survival_probability"]
+        q = chemical_outcomes(D[hosts], child_I, demand, dmax, c)["survival_probability"]
         live = np.zeros(len(hchildren), bool)
         sex = np.empty(len(hchildren), np.int8)
         for s in range(len(c.insect_sizes)):

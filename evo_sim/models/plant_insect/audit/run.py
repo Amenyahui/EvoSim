@@ -10,7 +10,7 @@ import pandas as pd
 from evo_sim.core.config import merge_config
 from evo_sim.core.helpers import source_hashes
 from evo_sim.models.plant_insect.batch import SUCCESS_STATUSES, write_json
-from evo_sim.models.plant_insect.config.schema import Config, config_payload
+from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS, Config, config_payload
 
 if not __debug__:
     raise RuntimeError("Run scientific audits without python -O; assertions are required")
@@ -24,7 +24,7 @@ def audit_run(path):
     """Check saved records; a valid failure ledger does not imply successful execution."""
     path = Path(path)
     meta = json.loads((path / "metadata.json").read_text(encoding="utf-8"))
-    if meta["version"] != "0.1.13":
+    if meta["version"] not in MODEL_PROTOCOLS:
         raise ValueError("Use the frozen historical source to audit a superseded model protocol")
     status = meta["status"]["status"]
     assert json.loads((path / "status.json").read_text(encoding="utf-8")) == meta["status"]

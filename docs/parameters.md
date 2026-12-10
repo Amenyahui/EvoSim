@@ -36,6 +36,8 @@ SLiM 5.2双亲遗传及标记重组算法不变；新增位点导致抽样和轨
 
 ## 摄入与化学处理
 
+下表记录 v0.1.13 的参数。v0.1.14 的拟合参数和来源字段见[拒食和招募](psm_antifeedant_design.md)。
+
 | 配置项 | 当前值 | 单位与含义 | 来源/限制 |
 | --- | --- | --- | --- |
 | chemical_processing.dose_scale | [1,1] | 抽象化学负荷/可食资源量；与归一化PSM相乘 | theoretical_placeholder |
