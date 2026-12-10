@@ -21,7 +21,7 @@ python -m evo_sim.models.plant_insect.analysis.summarize_qtl_run --input <batch>
 
 ### 输入表快照
 
-每次重复目录下的 `inputs/` 含四张输入表的原字节副本。`metadata.json` 的 `input_sources` 保存主 YAML 中的来源路径、副本路径和 SHA-256。副本同时列入 `output_sha256`，审计读取结果目录核对，源表之后可以修改或移走。有效模拟参数仍保存在 `metadata.json` 的 `config` 中。
+每次重复目录下的 `inputs/` 含该方案所选输入表的原字节副本。`metadata.json` 的 `input_sources` 保存主 YAML 中的来源路径、副本路径和 SHA-256。副本同时列入 `output_sha256`，审计读取结果目录核对，源表之后可以修改或移走。有效模拟参数仍保存在 `metadata.json` 的 `config` 中。
 
 ### 长程批次记录
 

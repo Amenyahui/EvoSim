@@ -23,7 +23,12 @@ from tests.support import config, raises
 
 
 def test_yaml_is_complete_and_missing_parameters_fail():
-    scenarios = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))["scenarios"]
+    document = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
+    assert {"state", "substeps", "simulation_metadata"}.isdisjoint(document)
+    assert {"weights", "sigma", "parameter_provenance", "record_every"}.isdisjoint(
+        document["parameters"]
+    )
+    scenarios = document["scenarios"]
     for name in scenarios:
         if name == "pieris_brassicae_oenin":
             continue
@@ -44,6 +49,9 @@ def test_yaml_is_complete_and_missing_parameters_fail():
         if field.name not in {"eta_shared", "functional_modules", "study_site"}
     )
     values = dict(get_runner().config["parameters"], generations=1)
+    provenance = get_runner().config["parameters"]["parameter_provenance"]
+    provenance["plant_offspring_lambda"]["P1"]["kind"] = "measured"
+    assert provenance["plant_offspring_lambda"]["P2"]["kind"] == "theoretical_placeholder"
     for key in values:
         missing = {k: v for k, v in values.items() if k != key}
         if key in {"eta_shared", "functional_modules"}:
@@ -180,6 +188,8 @@ def test_initial_diagnostics_reads_scenarios_and_replicates_from_yaml():
             diagnose()
         inputs = out / "data/custom/rep01/inputs"
         assert {p.stem for p in inputs.glob("*.csv")} == {
+            "species",
+            "competition",
             "loci",
             "alleles",
             "founder_frequencies",

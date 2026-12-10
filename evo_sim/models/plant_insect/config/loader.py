@@ -6,6 +6,7 @@ from evo_sim.core.config import merge_config
 from evo_sim.core.config import read_config as read_yaml_config
 
 from .input_loader import load_inputs
+from .protocol import materialize
 
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.yaml"
 
@@ -39,11 +40,11 @@ def read_config(scenario: str | None = None, *, load_tables: bool = True) -> dic
                 "observation_reference_traits" in params
                 or tables["genetics"].keys() & params.get("genetics", {}).keys()
             ):
-                raise ValueError("Configure the four tabular inputs via input_files")
-        config["parameters"] = merge_config(config["parameters"], tables)
+                raise ValueError("Configure genetic tables and reference traits via input_files")
+        config["parameters"] = merge_config(tables, config["parameters"])
         config["input_sources"] = sources
         config["input_table_bytes"] = snapshots
-    return config
+    return materialize(config)
 
 
 def read_analysis_config(name: str) -> dict:

@@ -22,6 +22,8 @@ include = ["evo_sim*"]
 "evo_sim.models.plant_insect" = [
     "config.yaml",
     "inputs/current/loci.csv",
+    "inputs/current/*species.csv",
+    "inputs/current/*competition.csv",
     "inputs/current/*alleles.csv",
     "inputs/current/*founder_frequencies.csv",
     "inputs/current/*reference_traits.csv",

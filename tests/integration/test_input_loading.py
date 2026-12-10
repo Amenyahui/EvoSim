@@ -15,7 +15,7 @@ from tests.support import raises
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_configuration_reads_main_yaml_and_only_four_selected_tables():
+def test_configuration_reads_main_yaml_and_only_selected_tables():
     text_reads, byte_reads = [], []
     read_text, read_bytes = Path.read_text, Path.read_bytes
 
@@ -32,10 +32,14 @@ def test_configuration_reads_main_yaml_and_only_four_selected_tables():
         single = read_config("current_single_ancestor")["parameters"]
     assert text_reads == [CONFIG_PATH, CONFIG_PATH]
     assert byte_reads == [
+        "ten_plants_species.csv",
+        "ten_plants_competition.csv",
         "loci.csv",
         "ten_plants_alleles.csv",
         "ten_plants_founder_frequencies.csv",
         "ten_plants_reference_traits.csv",
+        "single_species.csv",
+        "single_competition.csv",
         "loci.csv",
         "alleles.csv",
         "single_founder_frequencies.csv",
@@ -88,8 +92,11 @@ def test_saved_runs_keep_exact_table_bytes_and_audit_independently():
         main.write_bytes(CONFIG_PATH.read_bytes())
         inputs = folder / "inputs"
         copytree(CONFIG_PATH.parent / "inputs", inputs)
+        species = inputs / "current/species.csv"
+        species.write_bytes(species.read_bytes().replace(b"P1,plant,40,1.0,", b"P1,plant,40,1.25,"))
         with patch("evo_sim.models.plant_insect.config.loader.CONFIG_PATH", main):
             loaded = read_config("current_base")
+            assert loaded["parameters"]["resource_capacity"] == {"P1": 1.25, "P2": 1.0}
             allele_source = loaded["input_sources"]["alleles"]
             live = folder / allele_source["path"]
             original = live.read_bytes()

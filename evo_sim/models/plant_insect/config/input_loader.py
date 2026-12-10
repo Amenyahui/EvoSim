@@ -1,4 +1,4 @@
-"""Materialize the four tabular inputs and retain the exact bytes parsed."""
+"""Materialize the selected input tables and retain the exact bytes parsed."""
 
 import csv
 import hashlib
@@ -52,7 +52,22 @@ def read_table(data, path, columns, keys):
     return records
 
 
-INPUT_TABLES = ("loci", "alleles", "founder_frequencies", "reference_traits")
+INPUT_TABLES = (
+    "species",
+    "competition",
+    "loci",
+    "alleles",
+    "founder_frequencies",
+    "reference_traits",
+)
+
+
+def provenance_entry(row):
+    kind = row["source_kind"]
+    entry = {"kind": kind}
+    if kind != "theoretical_placeholder":
+        entry["source"] = row["source"]
+    return entry
 
 
 def load_inputs(files, directory):
@@ -86,6 +101,63 @@ def load_inputs(files, directory):
             path=relative, snapshot=snapshot, sha256=hashlib.sha256(data).hexdigest()
         )
         return records
+
+    rows = table(
+        "species",
+        dict(
+            species_id=nonempty,
+            organism=nonempty,
+            initial_size=int,
+            resource_capacity=optional_number,
+            max_feeding_demand=optional_number,
+            offspring_lambda=finite,
+            source_kind=nonempty,
+            source=nonempty,
+        ),
+        ("species_id",),
+    )
+    if any(row["organism"] not in ("plant", "insect") for row in rows):
+        raise ValueError("species.csv organism must be plant or insect")
+    p = {}
+    provenance = {}
+    for kind, prefix, resource in (
+        ("plant", "P", "resource_capacity"),
+        ("insect", "H", "max_feeding_demand"),
+    ):
+        group = [row for row in rows if row["organism"] == kind]
+        if not group or {row["species_id"] for row in group} != {
+            f"{prefix}{i + 1}" for i in range(len(group))
+        }:
+            raise ValueError(f"species.csv requires consecutive {prefix}1..{prefix}N IDs")
+        # Keep numeric IDs in their existing species slots.
+        group.sort(key=lambda row: int(row["species_id"][1:]))
+        other = "max_feeding_demand" if kind == "plant" else "resource_capacity"
+        if any(row[resource] is None or row[other] is not None for row in group):
+            raise ValueError(f"species.csv {kind}: fill {resource}, leave {other} empty")
+        p[kind + "_sizes"] = [row["initial_size"] for row in group]
+        p[resource] = {row["species_id"]: row[resource] for row in group}
+        field = kind + "_offspring_lambda"
+        p[field] = {row["species_id"]: row["offspring_lambda"] for row in group}
+        provenance[field] = {row["species_id"]: provenance_entry(row) for row in group}
+
+    rows = table(
+        "competition",
+        dict(
+            recipient=nonempty,
+            competitor=nonempty,
+            alpha=finite,
+            source_kind=nonempty,
+            source=nonempty,
+        ),
+        ("recipient", "competitor"),
+    )
+    alpha, alpha_provenance = {}, {}
+    for row in rows:
+        alpha.setdefault(row["recipient"], {})[row["competitor"]] = row["alpha"]
+        alpha_provenance.setdefault(row["recipient"], {})[row["competitor"]] = provenance_entry(row)
+    p["plant_competition_alpha"] = alpha
+    provenance["plant_competition_alpha"] = alpha_provenance
+    p["parameter_provenance"] = provenance
 
     columns = dict(
         locus_id=nonempty,
@@ -159,6 +231,7 @@ def load_inputs(files, directory):
     }
     return (
         dict(
+            p,
             genetics=dict(loci=loci, alleles=alleles, founder_frequencies=frequencies),
             observation_reference_traits=reference_traits,
         ),
