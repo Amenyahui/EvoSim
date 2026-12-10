@@ -31,8 +31,6 @@ def validate_sexual(c):
     if (
         not isinstance(provenance, dict)
         or provenance.get("source_kind") != "theoretical_placeholder"
-        or not isinstance(provenance.get("description"), str)
-        or not provenance["description"].strip()
         or not c.illustrative_only
     ):
         raise ValueError("sexual reproduction assumptions require theoretical provenance")

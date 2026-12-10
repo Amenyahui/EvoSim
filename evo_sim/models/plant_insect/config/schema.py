@@ -271,7 +271,7 @@ class Config(_ResourceConfig):
     demography: object
     illustrative_only: object
     parameter_provenance: object
-    study_site: object
+    study_site: str | None = None
     max_individuals_safety: object
     record_observations: bool
     spatial: object
@@ -313,12 +313,12 @@ class Config(_ResourceConfig):
             or not 1 <= self.max_individuals_safety < 2**63
         ):
             raise ValueError("explicit positive int64 max_individuals_safety required")
-        if (
-            type(self.illustrative_only) is not bool
-            or not isinstance(self.study_site, str)
-            or not self.study_site.strip()
+        if type(self.illustrative_only) is not bool:
+            raise ValueError("explicit illustrative_only required")
+        if self.study_site is not None and (
+            not isinstance(self.study_site, str) or not self.study_site.strip()
         ):
-            raise ValueError("explicit illustrative_only and study_site required")
+            raise ValueError("study_site must be a nonempty string when supplied")
         ps, hs = names("P", self.plant_sizes), names("H", self.insect_sizes)
         self.resolved_demography()
         self.resolved_competition()
@@ -354,13 +354,16 @@ class Config(_ResourceConfig):
             provenance[key] for key in ("inherited_ecology", "resources", "plant_demography")
         ]
         for entry in entries:
-            if (
-                not isinstance(entry, dict)
-                or entry.get("kind") not in ("measured", "sourced", "theoretical_placeholder")
-                or not isinstance(entry.get("source"), str)
-                or not entry["source"].strip()
+            if not isinstance(entry, dict) or entry.get("kind") not in (
+                "measured",
+                "sourced",
+                "theoretical_placeholder",
             ):
-                raise ValueError("each parameter provenance requires kind and nonempty source")
+                raise ValueError("each parameter provenance requires a recognized kind")
+            if entry["kind"] != "theoretical_placeholder" and (
+                not isinstance(entry.get("source"), str) or not entry["source"].strip()
+            ):
+                raise ValueError("measured or sourced parameters require a source")
             if entry["kind"] == "theoretical_placeholder" and not self.illustrative_only:
                 raise ValueError("theoretical placeholders require illustrative_only=true")
         # Validate unchanged ecology through a small positive-count proxy; do not alter real zero species.
@@ -492,8 +495,6 @@ class Config(_ResourceConfig):
             if (
                 not isinstance(provenance, dict)
                 or provenance.get("kind") != "theoretical_placeholder"
-                or not isinstance(provenance.get("source"), str)
-                or not provenance["source"].strip()
                 or not self.illustrative_only
             ):
                 raise ValueError("new ecological equations require explicit theoretical provenance")

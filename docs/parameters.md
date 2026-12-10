@@ -4,17 +4,30 @@
 方程、适用范围见[模型](model.md)，本次科学修改理由见[非重叠世代设计](nonoverlapping_generations.md)。
 v0.1.12 的化学、遗传、识别、摄入和耐受参数保持，旧版本完整保存在冻结源码中。
 原0.1.11逐字段表及文档完整保存于Git提交fd9ba73和冻结源码包；当前[参数清单](parameter_inventory.csv)
-从当前默认方案展开，包含参数、单位、来源、证据地位和源表哈希。
-所有方案、共享模型参数、来源及分析阈值都集中在[主 YAML](../evo_sim/models/plant_insect/config.yaml)。
+包含默认方案的参数、单位、证据地位，以及各输入方案的来源和源表哈希。
+[主 YAML](../evo_sim/models/plant_insect/config.yaml) 保存运行参数、方案覆盖值、分析阈值和必要的证据校验字段。
 运行时从 `scenarios` 选择方案，`extends` 引用同一文件内的父方案。
+
+## 实验方案
+
+空间环境采用理论上的 10×10 周期网格，未标定格子的实地长度。下表中的重复数按每个处理计。
+
+| 方案 | 实验目的与处理 | 代数 | 重复 |
+| --- | --- | --- | --- |
+| current_base | 两种植物各 40 株、40 只昆虫，检查遗传性状表达和调谐。对照开启与关闭双方突变。 | 5 | 1 |
+| ten_plant_types | 十种植物各 20 株、200 只昆虫，比较有虫和无虫，突变关闭。 | 30 | 4 |
+| current | 十种植物的短期开发检查，比较有虫和无虫。 | 5 | 4 |
+| current_200gen | 十种植物与多幼虫的 200 代验证，比较有虫和无虫。 | 200 | 4 |
+| current_single_ancestor | 单一植物兼容群，40 株、40 只昆虫。对照开启与关闭双方突变，用于检查遗传和重组。 | 3 | 1 |
+| demographic_sensitivity | 十种植物，单株资源容量为 10。比较基准、关闭或减半食害死亡、减半或加倍基础恢复、竞争半径为 0、无虫。 | 200 | 4 |
+| initial_conditions | 检查初始空间、种群与资源。植物总数为 20、60 或 100，分别与有虫和无虫处理组合。20 株另设 6 只昆虫组，其余有虫组为 60 只。 | 0 | 4 |
+| review_diagnostics | 十种植物的有限期诊断。包括突变开关和无虫对照。空间对照分别把寄主搜索、昆虫交配、昆虫扩散半径增至 5，每组只改一项半径。全局寄主搜索仍最多抽取 8 株候选。 | 300 | 4 |
+| pieris_brassicae_oenin | 大菜粉蝶与 oenin 的拒食和招募标定。现阶段缺少模型浓度换算和招募配对数据。 | 5 | 待标定 |
 
 ## 输入与遗传
 
-默认方案 `current` 有十种植物类型各20株、200只H1、五轮，有虫与无虫各4重复，双方突变关闭。
-`current_base` 保留启用与关闭突变的对照，`review_diagnostics` 是300轮设计。
-
 物种、竞争系数、QTL 位点、等位效应、创始频率和参考性状均直接写入 YAML。
-`input_sources` 中的仓库相对路径和按 LF 换行计算的 SHA-256 用于追溯 `inputs/current/` 的原始表格。
+参数表记录原始表格的仓库相对路径和按 LF 换行计算的 SHA-256，可用于复核源表。
 植物坐标顺序为PSM1/PSM2/Z/VOC1/VOC2（5维），
 昆虫顺序为EI1/EI2/muI1/muI2/EA1/EA2/muA1/muA2/G1raw/G2raw（10维）。
 原位点ID `plant_x_N_*`、`plant_x_S_*`、`plant_x_V_*`分别作用PSM1、PSM2、VOC2，
@@ -70,7 +83,7 @@ oenin（锦葵色素-3-O-葡萄糖苷氯化物）。每组 9 只。干物质摄�
 | 招募半效摄入比例、斜率、上限及来源 | 待标定 | 缺少匹配虫群的实际摄入和按期羽化配对数据 |
 
 在[主 YAML](../evo_sim/models/plant_insect/config.yaml) 的 `pieris_brassicae_oenin` 方案中，
-实验拟合值使用原单位记录。运行时由 YAML 的 `parameters.chemical_processing.feeding_response`
+实验原单位的拟合值、区间和出处记录在参数表。运行时由 YAML 的 `parameters.chemical_processing.feeding_response`
 提供取食与招募参数。原始观测和拟合结果 CSV 用于复核，模拟与独立审计均从配置读取参数。
 
 ## 植物与成本

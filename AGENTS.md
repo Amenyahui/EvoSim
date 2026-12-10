@@ -328,7 +328,8 @@ Responsible for:
 
 Do not implement biological equations here.
 
-Keep model parameters, provenance and named experiment scenarios in `config.yaml`.
+Keep runtime parameters, scenario overrides and required validation fields in `config.yaml`.
+Record detailed parameter sources in `docs/parameter_inventory.csv` and experiment descriptions in `docs/parameters.md`.
 Preserve the historical source tables under `inputs/` for provenance.
 Runtime configuration comes from the main YAML.
 

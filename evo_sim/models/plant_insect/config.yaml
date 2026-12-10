@@ -1,6 +1,6 @@
 # EvoSim model parameters and experiment designs.
 # Scenarios override the shared settings and can extend another named scenario.
-# input_sources record the original table paths and SHA-256 digests with LF newlines.
+# See docs/parameters.md and docs/parameter_inventory.csv for design and evidence.
 # Null calibration fields are deliberately unset. See docs/parameters.md.
 default_scenario: current
 simulation_metadata:
@@ -69,21 +69,13 @@ parameters:
     plant_overlapping_generations: false
     insect_overlapping_generations: false
   illustrative_only: true
-  study_site: theoretical periodic 10x10 habitat patches; no empirical cell length
   max_individuals_safety: 5000
   parameter_provenance:
-    resources:
-      kind: theoretical_placeholder
-    inherited_ecology:
-      kind: theoretical_placeholder
-      source: docs/model.md; theoretical resource and chemistry reference, not empirically calibrated
-    plant_demography:
-      kind: theoretical_placeholder
-      source: Theoretical within-generation survival, damage-induced tolerance recovery and reproduction; no parent or stock retention. Rates
-        unchanged; not empirically calibrated.
+    resources: {kind: theoretical_placeholder}
+    inherited_ecology: {kind: theoretical_placeholder}
+    plant_demography: {kind: theoretical_placeholder}
     insect_offspring_lambda:
-      H1:
-        kind: theoretical_placeholder
+      H1: {kind: theoretical_placeholder}
   record_observations: true
   spatial:
     grid_shape: [10, 10]
@@ -111,22 +103,11 @@ parameters:
     max_alleles_safety: 100000
     max_genotype_values_safety: 4000000
     provenance:
-      mapping:
-        source_kind: theoretical_placeholder
-        description: Five plant coordinates PSM1, PSM2, Z, VOC1, VOC2; ten insect coordinates including two signed contact responses. Pleiotropic
-          QTL targets permitted, no imposed correlation. Theoretical mapping.
-      mutation:
-        source_kind: theoretical_placeholder
-        description: Independent per-copy per-locus per-generation probability 0.01; normal SD 0.02 in declared coordinate; distinct from legacy
-          trait rates.
-      founders:
-        source_kind: theoretical_placeholder
-      limits:
-        source_kind: implementation_choice
-        description: Conservative allele reservation and retained genotype scalar count; computational stops, not ecological caps.
-      genome_map:
-        source_kind: theoretical_placeholder
-        description: Two QTLs per axis spaced 10 cM on the same abstract linkage group; groups are independent.
+      mapping: {source_kind: theoretical_placeholder}
+      mutation: {source_kind: theoretical_placeholder}
+      founders: {source_kind: theoretical_placeholder}
+      limits: {source_kind: implementation_choice}
+      genome_map: {source_kind: theoretical_placeholder}
     recombination_model: slim_haldane_marker_map
     loci:
     - locus_id: plant_x_N_1
@@ -405,9 +386,7 @@ parameters:
     insect_offspring_female_probability: 0.5
     insect_mate_radius: 2
     father_sampling: uniform_with_replacement
-    provenance:
-      source_kind: theoretical_placeholder
-      description: Insect outcrossing, equal sex probabilities, insect mate radius 2; exploratory demographic correction, not calibrated.
+    provenance: {source_kind: theoretical_placeholder}
   functional_modules:
     chemical_features: [0.0, 1.0]
     processing_width: 0.25
@@ -427,25 +406,15 @@ parameters:
     toxicity_weights: [1.0, 1.0]
     antinutrition_weights: [0.1, 0.1]
     nutrition_exponent: 1.0
-    provenance:
-      kind: theoretical_placeholder
-      source: Abstract effective detoxification over one larval feeding window, aggregating metabolism, binding and excretion. Processed load
-        is assumed fully neutralized for residual toxicity; residual load carries toxicity, while antinutrition acts on total dose independently.
-        Not a P450/GST/UGT expression or enzyme-kinetic model; all coefficients empirically uncalibrated.
+    provenance: {kind: theoretical_placeholder}
   contact_response:
     intercept: 0.0
     slope: 1.0
-    provenance:
-      kind: theoretical_placeholder
-      source: Adult female contact response during oviposition; signed functional G weights are not specific GR gene expression. Logistic acceptance
-        is a simplified conditional behavioral probability after contact, not normalized across hosts; no larval G-mediated rejection. Coefficients
-        empirically uncalibrated.
+    provenance: {kind: theoretical_placeholder}
   max_feeding_demand:
     H1: 1.0
   insect_offspring_lambda:
     H1: 4.0
-input_sources:
-  loci: {path: evo_sim/models/plant_insect/inputs/current/loci.csv, sha256: b22db01e0b8c888b55f27b4bd0d86f1e5a21c65e7073b40bb09d7bbffc9de1f4}
 
 # Experiment scenarios and batch interventions.
 scenarios:
@@ -455,46 +424,20 @@ scenarios:
     parameters:
       seed: 20261021
       parameter_provenance:
-        resources:
-          source: docs/model.md; theoretical resource and chemistry reference, not empirically calibrated
         plant_offspring_lambda:
-          P1:
-            kind: theoretical_placeholder
-            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
-          P2:
-            kind: theoretical_placeholder
-            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
-        insect_offspring_lambda:
-          H1:
-            source: docs/model.md; lambda_egg=4 potential eggs per eligible female before host rejection and larval survival; v0.1.6 illustrative
-              example, not empirically calibrated
+          P1: {kind: theoretical_placeholder}
+          P2: {kind: theoretical_placeholder}
         plant_competition_alpha:
           P1:
-            P1:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P2:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
+            P1: {kind: theoretical_placeholder}
+            P2: {kind: theoretical_placeholder}
           P2:
-            P1:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P2:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
+            P1: {kind: theoretical_placeholder}
+            P2: {kind: theoretical_placeholder}
       genetics:
         mutation_enabled:
           plant: true
           insect: true
-        provenance:
-          founders:
-            description: Preserved PSM and eight insect coordinate centers; new Z, VOC1 and raw G centers 0.5 with allele deviations +/-0.025.
-              Independent founder draws, not calibrated or optimized for coexistence.
         alleles:
         - {allele_id: 0, locus_id: plant_x_N_1, effect: [0.15, 0.0, 0.0, 0.0, 0.0]}
         - {allele_id: 1, locus_id: plant_x_N_1, effect: [0.19999999999999998, 0.0, 0.0, 0.0, 0.0]}
@@ -780,14 +723,7 @@ scenarios:
         - [0.25, 0.65, 0.5, 0.5, 0.25]
         - [0.65, 0.25, 0.5, 0.5, 0.65]
         reference_ids: [chem_A, chem_B]
-    input_sources:
-      species: {path: evo_sim/models/plant_insect/inputs/current/species.csv, sha256: b1cf1ee92d9f544e88fdb81f430a8886c1de3d766d7343898c18b1f2f463f00e}
-      competition: {path: evo_sim/models/plant_insect/inputs/current/competition.csv, sha256: c0879c3d7270f3c056541f266de624f2992550e413dc158e2421712c71201e7c}
-      alleles: {path: evo_sim/models/plant_insect/inputs/current/alleles.csv, sha256: b8931f0a7af5f30e9d4f94a07a46c031b33810cba431c502e5ca5e566b19aa95}
-      founder_frequencies: {path: evo_sim/models/plant_insect/inputs/current/founder_frequencies.csv, sha256: 93b5fa60b9373d76996ef974060d5c32a46446db7a0982bc67a46cddc55a80d3}
-      reference_traits: {path: evo_sim/models/plant_insect/inputs/current/reference_traits.csv, sha256: ee2e953187106d6df0ed9e59e5af5319b97115876007e36899349406eefa958c}
     batch:
-      purpose: Current expression/tuning mechanism reference; illustrative parameters only.
       replicates: 1
       cases:
       - name: qtl_mutating
@@ -804,462 +740,132 @@ scenarios:
     parameters:
       seed: 20261102
       parameter_provenance:
-        resources:
-          source: Dimensionless K=10 and demand=1 are theoretical references, not measured values.
         plant_offspring_lambda:
-          P1:
-            kind: theoretical_placeholder
-            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
-          P2:
-            kind: theoretical_placeholder
-            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
-          P3:
-            kind: theoretical_placeholder
-            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
-          P4:
-            kind: theoretical_placeholder
-            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
-          P5:
-            kind: theoretical_placeholder
-            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
-          P6:
-            kind: theoretical_placeholder
-            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
-          P7:
-            kind: theoretical_placeholder
-            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
-          P8:
-            kind: theoretical_placeholder
-            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
-          P9:
-            kind: theoretical_placeholder
-            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
-          P10:
-            kind: theoretical_placeholder
-            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
-        insect_offspring_lambda:
-          H1:
-            source: docs/model.md; lambda_egg=4 potential eggs per eligible female before host rejection and larval survival; v0.1.6 illustrative
-              example, not empirically calibrated
+          P1: {kind: theoretical_placeholder}
+          P2: {kind: theoretical_placeholder}
+          P3: {kind: theoretical_placeholder}
+          P4: {kind: theoretical_placeholder}
+          P5: {kind: theoretical_placeholder}
+          P6: {kind: theoretical_placeholder}
+          P7: {kind: theoretical_placeholder}
+          P8: {kind: theoretical_placeholder}
+          P9: {kind: theoretical_placeholder}
+          P10: {kind: theoretical_placeholder}
         plant_competition_alpha:
           P1:
-            P1:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P2:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P3:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P4:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P5:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P6:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P7:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P8:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P9:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P10:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
+            P1: {kind: theoretical_placeholder}
+            P2: {kind: theoretical_placeholder}
+            P3: {kind: theoretical_placeholder}
+            P4: {kind: theoretical_placeholder}
+            P5: {kind: theoretical_placeholder}
+            P6: {kind: theoretical_placeholder}
+            P7: {kind: theoretical_placeholder}
+            P8: {kind: theoretical_placeholder}
+            P9: {kind: theoretical_placeholder}
+            P10: {kind: theoretical_placeholder}
           P2:
-            P1:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P2:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P3:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P4:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P5:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P6:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P7:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P8:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P9:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P10:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
+            P1: {kind: theoretical_placeholder}
+            P2: {kind: theoretical_placeholder}
+            P3: {kind: theoretical_placeholder}
+            P4: {kind: theoretical_placeholder}
+            P5: {kind: theoretical_placeholder}
+            P6: {kind: theoretical_placeholder}
+            P7: {kind: theoretical_placeholder}
+            P8: {kind: theoretical_placeholder}
+            P9: {kind: theoretical_placeholder}
+            P10: {kind: theoretical_placeholder}
           P3:
-            P1:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P2:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P3:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P4:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P5:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P6:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P7:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P8:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P9:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P10:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
+            P1: {kind: theoretical_placeholder}
+            P2: {kind: theoretical_placeholder}
+            P3: {kind: theoretical_placeholder}
+            P4: {kind: theoretical_placeholder}
+            P5: {kind: theoretical_placeholder}
+            P6: {kind: theoretical_placeholder}
+            P7: {kind: theoretical_placeholder}
+            P8: {kind: theoretical_placeholder}
+            P9: {kind: theoretical_placeholder}
+            P10: {kind: theoretical_placeholder}
           P4:
-            P1:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P2:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P3:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P4:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P5:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P6:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P7:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P8:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P9:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P10:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
+            P1: {kind: theoretical_placeholder}
+            P2: {kind: theoretical_placeholder}
+            P3: {kind: theoretical_placeholder}
+            P4: {kind: theoretical_placeholder}
+            P5: {kind: theoretical_placeholder}
+            P6: {kind: theoretical_placeholder}
+            P7: {kind: theoretical_placeholder}
+            P8: {kind: theoretical_placeholder}
+            P9: {kind: theoretical_placeholder}
+            P10: {kind: theoretical_placeholder}
           P5:
-            P1:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P2:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P3:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P4:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P5:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P6:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P7:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P8:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P9:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P10:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
+            P1: {kind: theoretical_placeholder}
+            P2: {kind: theoretical_placeholder}
+            P3: {kind: theoretical_placeholder}
+            P4: {kind: theoretical_placeholder}
+            P5: {kind: theoretical_placeholder}
+            P6: {kind: theoretical_placeholder}
+            P7: {kind: theoretical_placeholder}
+            P8: {kind: theoretical_placeholder}
+            P9: {kind: theoretical_placeholder}
+            P10: {kind: theoretical_placeholder}
           P6:
-            P1:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P2:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P3:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P4:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P5:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P6:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P7:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P8:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P9:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P10:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
+            P1: {kind: theoretical_placeholder}
+            P2: {kind: theoretical_placeholder}
+            P3: {kind: theoretical_placeholder}
+            P4: {kind: theoretical_placeholder}
+            P5: {kind: theoretical_placeholder}
+            P6: {kind: theoretical_placeholder}
+            P7: {kind: theoretical_placeholder}
+            P8: {kind: theoretical_placeholder}
+            P9: {kind: theoretical_placeholder}
+            P10: {kind: theoretical_placeholder}
           P7:
-            P1:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P2:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P3:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P4:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P5:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P6:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P7:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P8:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P9:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P10:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
+            P1: {kind: theoretical_placeholder}
+            P2: {kind: theoretical_placeholder}
+            P3: {kind: theoretical_placeholder}
+            P4: {kind: theoretical_placeholder}
+            P5: {kind: theoretical_placeholder}
+            P6: {kind: theoretical_placeholder}
+            P7: {kind: theoretical_placeholder}
+            P8: {kind: theoretical_placeholder}
+            P9: {kind: theoretical_placeholder}
+            P10: {kind: theoretical_placeholder}
           P8:
-            P1:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P2:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P3:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P4:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P5:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P6:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P7:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P8:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P9:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P10:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
+            P1: {kind: theoretical_placeholder}
+            P2: {kind: theoretical_placeholder}
+            P3: {kind: theoretical_placeholder}
+            P4: {kind: theoretical_placeholder}
+            P5: {kind: theoretical_placeholder}
+            P6: {kind: theoretical_placeholder}
+            P7: {kind: theoretical_placeholder}
+            P8: {kind: theoretical_placeholder}
+            P9: {kind: theoretical_placeholder}
+            P10: {kind: theoretical_placeholder}
           P9:
-            P1:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P2:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P3:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P4:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P5:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P6:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P7:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P8:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P9:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P10:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
+            P1: {kind: theoretical_placeholder}
+            P2: {kind: theoretical_placeholder}
+            P3: {kind: theoretical_placeholder}
+            P4: {kind: theoretical_placeholder}
+            P5: {kind: theoretical_placeholder}
+            P6: {kind: theoretical_placeholder}
+            P7: {kind: theoretical_placeholder}
+            P8: {kind: theoretical_placeholder}
+            P9: {kind: theoretical_placeholder}
+            P10: {kind: theoretical_placeholder}
           P10:
-            P1:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P2:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P3:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P4:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P5:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P6:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P7:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P8:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P9:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
-            P10:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
+            P1: {kind: theoretical_placeholder}
+            P2: {kind: theoretical_placeholder}
+            P3: {kind: theoretical_placeholder}
+            P4: {kind: theoretical_placeholder}
+            P5: {kind: theoretical_placeholder}
+            P6: {kind: theoretical_placeholder}
+            P7: {kind: theoretical_placeholder}
+            P8: {kind: theoretical_placeholder}
+            P9: {kind: theoretical_placeholder}
+            P10: {kind: theoretical_placeholder}
       genetics:
         mutation_enabled:
           plant: false
           insect: false
-        provenance:
-          founders:
-            description: Ten illustrative chemical centers with two segregating alleles per plant locus; the P1 and insect founder distributions
-              retain the baseline reference. Plant labels track maternal initial chemical types, not reproductive isolation or calibrated species.
         alleles:
         - {allele_id: 0, locus_id: plant_x_N_1, effect: [0.15, 0.0, 0.0, 0.0, 0.0]}
         - {allele_id: 1, locus_id: plant_x_N_1, effect: [0.19999999999999998, 0.0, 0.0, 0.0, 0.0]}
@@ -2189,17 +1795,7 @@ scenarios:
         - [0.6, 0.7, 0.5, 0.5, 0.7]
         - [0.45, 0.45, 0.5, 0.5, 0.45]
         reference_ids: [P1, P2, P3, P4, P5, P6, P7, P8, P9, P10]
-    input_sources:
-      species: {path: evo_sim/models/plant_insect/inputs/current/ten_plants_species.csv, sha256: 3498dbc43dc60ec8ffdf9d634d8775c522836c694505d905974ada6a8262b520}
-      competition: {path: evo_sim/models/plant_insect/inputs/current/ten_plants_competition.csv, sha256: 2dab0591a0971498faf412bc0020936cfdf41df02713a1f3af7791108bc8d59d}
-      alleles: {path: evo_sim/models/plant_insect/inputs/current/ten_plants_alleles.csv, sha256: 8bda17b504dc3ef2941daf0c233dfcb54c6acde628d8b5b60c78f546a5de47e5}
-      founder_frequencies: {path: evo_sim/models/plant_insect/inputs/current/ten_plants_founder_frequencies.csv, sha256: 5ad43543c5fb8b51ffe1c0334facf9e8e6ab34ec3b47731e960db72dddd03c77}
-      reference_traits: {path: evo_sim/models/plant_insect/inputs/current/ten_plants_reference_traits.csv, sha256: 05b29f51d79b6dcd308097816fd34a6a479b5b82db10f7d169ed79b0fa870c94}
     batch:
-      purpose: Thirty-round development mechanism check of ten initial chemical types. Each type starts with 20 plants; 200 insects; nonoverlapping
-        generations and local density regulation without a site ceiling. Plants retain biparental QTL inheritance and recombination with global
-        random donors. Mutation is disabled in this mechanism control; use current_base for mutation-enabled runs. The no-insects case is a matched
-        control; this is not a speciation experiment.
       replicates: 4
       cases:
       - name: ten_types
@@ -2211,43 +1807,25 @@ scenarios:
     extends: ten_plant_types
     simulation_metadata:
       num_steps_per_episode: 5
-    batch:
-      purpose: Five-round development check of ten maternal chemical types with and without insects.
   current_200gen:
     extends: current
     simulation_metadata:
       num_steps_per_episode: 200
-    batch:
-      purpose: User-requested 200-generation multilarva validation; theoretical parameters, not calibration.
   current_single_ancestor:
     simulation_metadata:
       num_steps_per_episode: 3
     parameters:
       seed: 20261021
       parameter_provenance:
-        resources:
-          source: docs/model.md; theoretical resource and chemistry reference, not empirically calibrated
         plant_offspring_lambda:
-          P1:
-            kind: theoretical_placeholder
-            source: docs/model.md; lambda_P=2 offspring per eligible plant per generation before local density regulation; theoretical reference
-        insect_offspring_lambda:
-          H1:
-            source: docs/model.md v0.1.7 potential eggs per female
+          P1: {kind: theoretical_placeholder}
         plant_competition_alpha:
           P1:
-            P1:
-              kind: theoretical_placeholder
-              source: Restored v0.1.7 theoretical local-density coefficient; per individual in periodic radius-1 neighborhood, focal included;
-                not empirical calibration
+            P1: {kind: theoretical_placeholder}
       genetics:
         mutation_enabled:
           plant: true
           insect: true
-        provenance:
-          founders:
-            description: Preserved PSM and eight insect coordinate centers; new Z, VOC1 and raw G centers 0.5 with allele deviations +/-0.025.
-              Independent founder draws, not calibrated or optimized for coexistence.
         alleles:
         - {allele_id: 0, locus_id: plant_x_N_1, effect: [0.15, 0.0, 0.0, 0.0, 0.0]}
         - {allele_id: 1, locus_id: plant_x_N_1, effect: [0.19999999999999998, 0.0, 0.0, 0.0, 0.0]}
@@ -2476,14 +2054,7 @@ scenarios:
         - [0.25, 0.65, 0.5, 0.5, 0.25]
         - [0.65, 0.25, 0.5, 0.5, 0.65]
         reference_ids: [chem_A, chem_B]
-    input_sources:
-      species: {path: evo_sim/models/plant_insect/inputs/current/single_species.csv, sha256: fd513243d5cb45f29e1825b41f5c320a71511b5309c0ade9585c4f69b1f23ffa}
-      competition: {path: evo_sim/models/plant_insect/inputs/current/single_competition.csv, sha256: cc93db7315161e611e890f880464f61666f9ac2ad1b73ab8274d5bc82b63a7ea}
-      alleles: {path: evo_sim/models/plant_insect/inputs/current/alleles.csv, sha256: b8931f0a7af5f30e9d4f94a07a46c031b33810cba431c502e5ca5e566b19aa95}
-      founder_frequencies: {path: evo_sim/models/plant_insect/inputs/current/single_founder_frequencies.csv, sha256: 9b104fe81cde396636425a7c310274f02994264f074d33158aea6c0a769438e5}
-      reference_traits: {path: evo_sim/models/plant_insect/inputs/current/reference_traits.csv, sha256: ee2e953187106d6df0ed9e59e5af5319b97115876007e36899349406eefa958c}
     batch:
-      purpose: Current single compatibility-pool mutation and recombination controls; illustrative only.
       replicates: 1
       cases:
       - name: qtl_mutating
@@ -2499,7 +2070,6 @@ scenarios:
     simulation_metadata:
       num_steps_per_episode: 200
     batch:
-      purpose: Prespecified 200-generation K=10 demographic sensitivity; theoretical, not calibration.
       cases:
       - name: baseline
         overrides: {}
@@ -2531,7 +2101,6 @@ scenarios:
     simulation_metadata:
       num_steps_per_episode: 0
     batch:
-      purpose: Nonoverlapping-cohort initial spatial and resource diagnosis; zero population updates
       replicates: 4
       cases:
       - name: P20_H60
@@ -2567,8 +2136,6 @@ scenarios:
     simulation_metadata:
       num_steps_per_episode: 300
     batch:
-      purpose: Prespecified finite-horizon review diagnostics, not calibration or proof of stable coexistence. Each spatial case changes one radius
-        from the mutation-off baseline. Radius 5 covers the periodic 10x10 habitat; global host search still samples at most 8 candidates.
       cases:
       - name: baseline
         overrides: {}
@@ -2620,23 +2187,6 @@ scenarios:
             slope: null
             upper: null
             source: null
-    calibration_evidence:
-      intake_dataset: van Loon (1988), chapter 6, page 157, table 4, experiment 2
-      dose_response_model: Ritz et al. (2015), equation 2
-      dose_response_model_source: https://doi.org/10.1371/journal.pone.0146021
-      compound: oenin (malvidin 3-O-glucoside chloride)
-      insect: Pieris brassicae
-      larval_instar: 5
-      diet: semisynthetic diet with added oenin
-      feeding_window_hours: 96
-      assayed_concentration_range_mM: [0, 6.25]
-      assayed_concentrations_mM: [0, 1, 2.5, 6.25]
-      larvae_per_concentration: 9
-      fit_method: weighted nonlinear least squares using published group standard errors
-      reference_dry_intake_mg_per_larva_per_window: 348.19720156764697
-      ec50_mM: 5.508048354507033
-      ec50_mM_approximate_95_ci: [4.2128827523548535, 7.201386428005724]
-      slope_approximate_95_ci: [0.8109720089317171, 1.4139704953837158]
 
 # Observation parameters only.
 analysis:

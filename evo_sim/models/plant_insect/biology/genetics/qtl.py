@@ -108,14 +108,16 @@ def validate(c, K):
     }:
         raise ValueError("genetic mapping, mutation, founders and limits need provenance")
     for entry in g["provenance"].values():
-        if (
-            not isinstance(entry, dict)
-            or entry.get("source_kind")
-            not in {"theoretical_placeholder", "implementation_choice", "empirical"}
-            or not isinstance(entry.get("description"), str)
-            or not entry["description"].strip()
+        if not isinstance(entry, dict) or entry.get("source_kind") not in {
+            "theoretical_placeholder",
+            "implementation_choice",
+            "empirical",
+        }:
+            raise ValueError("genetic provenance requires a recognized source_kind")
+        if entry["source_kind"] == "empirical" and (
+            not isinstance(entry.get("description"), str) or not entry["description"].strip()
         ):
-            raise ValueError("genetic parameter provenance requires source_kind and description")
+            raise ValueError("empirical genetics requires a source description")
         if entry["source_kind"] == "theoretical_placeholder" and not c.illustrative_only:
             raise ValueError("uncalibrated genetics requires illustrative_only")
     loci = {}

@@ -336,7 +336,7 @@ def run(spec, out=None, *, runtime_config=None):
         out / "settings.json",
         dict(
             version=spec.get("base", {}).get("model_version", "unspecified"),
-            purpose=spec.get("purpose", "implementation, boundary and ledger checks only"),
+            purpose=spec.get("purpose"),
             spec=spec,
             source_sha256=source_hashes(),
             pipeline=runtime_config,

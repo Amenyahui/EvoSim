@@ -90,7 +90,6 @@ def test_competition_requires_complete_nonnegative_pairs():
     c = config()
     del c.plant_competition_alpha["P1"]["P2"]
     raises(c.validate)
-    assert "competition" in base["input_sources"]
     assert (
         base["parameters"]["parameter_provenance"]["plant_competition_alpha"]["P1"]["P2"]["kind"]
         == "theoretical_placeholder"

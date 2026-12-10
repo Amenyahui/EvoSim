@@ -24,7 +24,7 @@ python -m evo_sim.models.plant_insect.audit --input codex/validation/resource_ex
 python -m evo_sim.models.plant_insect.analysis.plot_diagnostics --input codex/validation/resource_example --sensitivity
 ```
 
-模拟参数、原始来源、批次方案和谱系阈值统一在[主 YAML](evo_sim/models/plant_insect/config.yaml)。
+运行参数、批次覆盖值和必要校验字段在[主 YAML](evo_sim/models/plant_insect/config.yaml)。详细来源见[参数表](docs/parameter_inventory.csv)，各方案的用途和处理见[实验方案](docs/parameters.md#实验方案)。
 通过 `--scenario <方案名>` 选择 `scenarios` 中的条目，省略时使用 `default_scenario`。Python 入口使用 `get_runner(scenario="current")`。
 v0.1.14 的 `pieris_brassicae_oenin` 方案含公开实验的拒食拟合，缺少模型浓度换算和配对招募数据，补齐标定前无法运行。
 
