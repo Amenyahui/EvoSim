@@ -50,7 +50,7 @@ python -m evo_sim.models.plant_insect.analysis.plot_diagnostics --input codex/va
 不增加物种形成或隔离机制。默认十类型对照仍关闭双方新突变。
 
 详细方程见[模型](docs/model.md)，参数值、单位及证据见[参数](docs/parameters.md)，
-修改论证见[设计](docs/ecology_v0.1.12_design.md)，实际测试和小规模运行见[输出与验证](docs/results.md)。
+修改论证见[设计](docs/model.md#ecology-v0112-design)，实际测试和小规模运行见[输出与验证](docs/results.md)。
 历史0.1.11的验收不构成0.1.12验证，固定期限存续也不证明长期共存或共同演化。
 
 0.1.10及以前的结果不迁移、不改哈希；简化前源码、配置、输入、测试、路径映射和SHA256见[冻结包](codex/history/before_simplification_0.1.11_20261106T034842Z/README.md)。历史0.1.9/0.1.10验证及读取边界见[输出](docs/results.md#feedback-validation)。

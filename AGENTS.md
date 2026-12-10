@@ -1103,7 +1103,7 @@ they forward to current implementations and do not duplicate scientific logic.
 # 18. Scientific Protocol v0.1.12 (2026-11-09)
 
 The user explicitly authorized the ecological scientific modification documented in
-`docs/ecology_v0.1.12_design.md`. Current plant coordinates are PSM1, PSM2, Z,
+`docs/model.md#ecology-v0112-design`. Current plant coordinates are PSM1, PSM2, Z,
 VOC1, VOC2; insect coordinates have ten axes including two raw contact responses.
 Processing acts after ingestion, never on food demand. Defoliation is actual
 consumption / pre-feeding stock; tolerance changes recovery, and recovered stock

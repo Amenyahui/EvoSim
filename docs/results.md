@@ -3,7 +3,7 @@
 当前协议为模型0.1.12 / slim-qtl-6 / expression-tuning-contact-3 / dose-tolerance-lifecycle-2。
 原始文件名及个体/事件/阶段键保留，但下述列的科学意义已经修改；
 旧0.1.11结果须使用冻结源码解释，不能以新读者重算。
-[模型](model.md)、[参数](parameters.md)和[科学修改设计](ecology_v0.1.12_design.md)给出定义。
+[模型](model.md)、[参数](parameters.md)和[科学修改设计](model.md#ecology-v0112-design)给出定义。
 
 ## 运行、审计和汇总
 
@@ -88,7 +88,7 @@ A–E绘图入口仍针对P1/P2及mutation_off/qtl_mutating对照；B图改用�
 死亡风险仍使用 `H=X/R`（R=0时H=0），恢复后资源仍为
 `K-(K-post)*exp(-r)`；恢复后的资源继续支持植物繁殖。
 不增加科学参数、不改变任何参数原值，不更改其他生态方程或SLiM。
-推导及预期后果见[设计说明](ecology_v0.1.12_design.md#容量尺度诱导项的授权边界修正2026-11-13)。
+推导及预期后果见[设计说明](model.md#capacity-scaled-tolerance)。
 
 固定K时，Z额外恢复量满足 `0<=ΔZ<=exp(-r0)*rZ*Z*X`，小消费极限趋近0。
 死亡率依旧能对“库存很低、相对损伤很高”的情况作出响应。
