@@ -92,6 +92,8 @@ def initialize_community(config, initial=None):
         lagged_networks=[],
         plant_proposals=[],
     )
+    if "input_table_bytes" in config:
+        runtime.result["input_table_bytes"] = config["input_table_bytes"]
     if runtime.observe:
         runtime.result["diagnostics"] = []
     runtime.result["genetic_summary"] = []

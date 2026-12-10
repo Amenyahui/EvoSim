@@ -28,6 +28,11 @@ def audit_run(path):
         raise ValueError("Use the frozen historical source to audit a superseded model protocol")
     status = meta["status"]["status"]
     assert json.loads((path / "status.json").read_text(encoding="utf-8")) == meta["status"]
+    for name, source in meta.get("input_sources", {}).items():
+        if "snapshot" in source:
+            snapshot = f"inputs/{name}.csv"
+            assert source["snapshot"] == snapshot
+            assert meta["output_sha256"][snapshot] == source["sha256"]
     for name, digest in meta["output_sha256"].items():
         assert hashlib.sha256((path / name).read_bytes()).hexdigest() == digest, name
     if status == "invalid_parameter":
@@ -73,6 +78,9 @@ def audit(out, report_dir=None, allow_plot_source_drift=False, *, min_transition
         for rep in range(1, settings["spec"]["replicates"] + 1):
             path = out / "data" / case["name"] / f"rep{rep:02d}"
             meta = json.loads((path / "metadata.json").read_text(encoding="utf-8"))
+            sources = (settings.get("pipeline") or {}).get("input_sources", {})
+            if any("snapshot" in source for source in sources.values()):
+                assert meta["input_sources"] == sources
             differences = {
                 key: {
                     "batch": settings["source_sha256"].get(key),

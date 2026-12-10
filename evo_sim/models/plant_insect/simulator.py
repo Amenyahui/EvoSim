@@ -73,9 +73,9 @@ def get_runner(scenario=None, *, config=None):
 
 def simulate(c, initial=None, *, runtime_config=None, record_sink=None):
     """Convenience API; every generation executes the configured substeps."""
-    config = deepcopy(runtime_config) if runtime_config is not None else read_config()
-    if runtime_config is None:
-        config.pop("input_sources", None)
+    config = (
+        deepcopy(runtime_config) if runtime_config is not None else read_config(load_tables=False)
+    )
     config["parameters"] = config_payload(c)
     config["parameters"].pop("generations", None)
     config["simulation_metadata"]["num_steps_per_episode"] = c.generations

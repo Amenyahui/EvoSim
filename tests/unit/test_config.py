@@ -4,6 +4,7 @@ import json
 from contextlib import redirect_stdout
 from dataclasses import MISSING, fields
 from pathlib import Path
+from shutil import copytree
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -89,6 +90,7 @@ def test_nested_yaml_and_case_overrides_preserve_other_parameters():
             cycle=dict(extends="cycle"),
         )
         path.write_text(yaml.safe_dump(document), encoding="utf-8")
+        copytree(CONFIG_PATH.parent / "inputs", path.parent / "inputs")
         with patch("evo_sim.models.plant_insect.config.loader.CONFIG_PATH", path):
             loaded = read_config("experiment")
             assert loaded["parameters"]["spatial"]["grid_shape"] == [8, 12]
@@ -168,6 +170,7 @@ def test_initial_diagnostics_reads_scenarios_and_replicates_from_yaml():
         document = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
         document["scenarios"]["custom"] = scenario
         path.write_text(yaml.safe_dump(document), encoding="utf-8")
+        copytree(CONFIG_PATH.parent / "inputs", path.parent / "inputs")
         args = ["diagnose", "--scenario", "custom", "--out", str(out)]
         with (
             patch("evo_sim.models.plant_insect.config.loader.CONFIG_PATH", path),
@@ -175,6 +178,13 @@ def test_initial_diagnostics_reads_scenarios_and_replicates_from_yaml():
             redirect_stdout(io.StringIO()),
         ):
             diagnose()
+        inputs = out / "data/custom/rep01/inputs"
+        assert {p.stem for p in inputs.glob("*.csv")} == {
+            "loci",
+            "alleles",
+            "founder_frequencies",
+            "reference_traits",
+        }
         frame = pd.read_csv(out / "data/summary/initial_conditions_raw.csv")
         assert frame.replicate.tolist() == [1, 2]
         assert (frame.case == "custom").all()

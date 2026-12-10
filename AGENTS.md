@@ -330,8 +330,7 @@ Do not implement biological equations here.
 
 Keep runtime parameters, scenario overrides and required validation fields in `config.yaml`.
 Record detailed parameter sources in `docs/parameter_inventory.csv` and experiment descriptions in `docs/parameters.md`.
-Preserve the historical source tables under `inputs/` for provenance.
-Runtime configuration comes from the main YAML.
+Declare the four runtime input tables in `config.yaml`. Keep the QTL loci, alleles, founder frequencies and reference traits under `inputs/`. Preserve the exact input bytes and their hashes in saved runs.
 
 ## 4.3 biology/
 

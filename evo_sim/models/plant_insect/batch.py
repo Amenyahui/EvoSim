@@ -16,6 +16,7 @@ from evo_sim import __version__
 from evo_sim.core.config import merge_config
 from evo_sim.core.helpers import source_hashes
 from evo_sim.core.io import atomic_csv, atomic_text
+from evo_sim.models.plant_insect.config.input_loader import INPUT_TABLES
 from evo_sim.models.plant_insect.config.loader import read_config
 from evo_sim.models.plant_insect.config.schema import Config
 
@@ -145,9 +146,29 @@ def write_json(path, value):
     atomic_text(path, json.dumps(safe_json(value), indent=2, ensure_ascii=False, allow_nan=False))
 
 
+def write_input_snapshots(result, out):
+    snapshots = result.get("input_table_bytes", {})
+    sources = result["metadata"].get("input_sources", {})
+    if not snapshots and not any("snapshot" in source for source in sources.values()):
+        return  # Programmatic inputs or historical records.
+    if set(sources) != set(INPUT_TABLES) or set(snapshots) != {
+        f"inputs/{name}.csv" for name in INPUT_TABLES
+    }:
+        raise ValueError("missing or unexpected input table snapshots")
+    (out / "inputs").mkdir()
+    for name in INPUT_TABLES:
+        path = f"inputs/{name}.csv"
+        data = snapshots[path]
+        source = sources[name]
+        if source["snapshot"] != path or source["sha256"] != hashlib.sha256(data).hexdigest():
+            raise ValueError(f"input snapshot does not match its manifest: {name}")
+        (out / path).write_bytes(data)
+
+
 def save_result(result, out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
+    write_input_snapshots(result, out)
     write_json(out / "status.json", result["metadata"]["status"])
     for name, columns in COLUMNS.items():
         if name == "diagnostics" and name not in result:
@@ -290,6 +311,7 @@ class GenerationSink:
                                         handle, state[key], allow_pickle=False
                                     )
                     shutil.copyfile(path, assembled / "snapshots" / path.name)
+        write_input_snapshots(result, assembled)
         write_json(assembled / "status.json", result["metadata"]["status"])
         hashes = {}
         for path in assembled.rglob("*"):
@@ -339,7 +361,11 @@ def run(spec, out=None, *, runtime_config=None):
             purpose=spec.get("purpose"),
             spec=spec,
             source_sha256=source_hashes(),
-            pipeline=runtime_config,
+            pipeline=(
+                {k: v for k, v in runtime_config.items() if k != "input_table_bytes"}
+                if runtime_config is not None
+                else None
+            ),
         ),
     )
     (out / "data").mkdir()
@@ -380,6 +406,9 @@ def run(spec, out=None, *, runtime_config=None):
                             ),
                         )
                     )
+                    if runtime_config and "input_table_bytes" in runtime_config:
+                        result["input_table_bytes"] = runtime_config["input_table_bytes"]
+                        result["metadata"]["input_sources"] = runtime_config["input_sources"]
                 folder = out / "data" / case["name"] / f"rep{rep + 1:02d}"
                 if result["metadata"].get("genotype_storage_mode") == "generation_stream_v1":
                     sink.finish(result)

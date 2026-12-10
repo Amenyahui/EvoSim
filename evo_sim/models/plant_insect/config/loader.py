@@ -5,10 +5,12 @@ from pathlib import Path
 from evo_sim.core.config import merge_config
 from evo_sim.core.config import read_config as read_yaml_config
 
+from .input_loader import load_inputs
+
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.yaml"
 
 
-def read_config(scenario: str | None = None) -> dict:
+def read_config(scenario: str | None = None, *, load_tables: bool = True) -> dict:
     base = read_yaml_config(CONFIG_PATH)
     default = base.pop("default_scenario")
     scenarios = base.pop("scenarios")
@@ -25,7 +27,23 @@ def read_config(scenario: str | None = None) -> dict:
         inherited = base if parent is None else resolve(parent, (*parents, name))
         return merge_config(inherited, overrides)
 
-    return resolve(name, ())
+    config = resolve(name, ())
+    files = config.pop("input_files")
+    if load_tables:
+        tables, sources, snapshots = load_inputs(files, CONFIG_PATH.parent)
+        for params in (
+            config["parameters"],
+            *(case["overrides"] for case in config["batch"]["cases"]),
+        ):
+            if (
+                "observation_reference_traits" in params
+                or tables["genetics"].keys() & params.get("genetics", {}).keys()
+            ):
+                raise ValueError("Configure the four tabular inputs via input_files")
+        config["parameters"] = merge_config(config["parameters"], tables)
+        config["input_sources"] = sources
+        config["input_table_bytes"] = snapshots
+    return config
 
 
 def read_analysis_config(name: str) -> dict:

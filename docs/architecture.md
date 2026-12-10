@@ -84,7 +84,7 @@ update_plants → reproduce_plants → recruit`。阶段用简单 dataclass 显�
 | `simulator.py`、`batch.py`、`main.py` | 注册模型、增量执行、批次与持久化、入口 | 保持入口与运行语义 |
 | `helpers/config.py`（407 行） | 参数 dataclass、域验证、序列化，并延迟调用生物配置验证 | `config/schema.py`，保留延迟导入避免环 |
 | `helpers/inputs.py`（221 行） | YAML 入口、CSV 解析、指纹、替换及合并规则 | 当前由 `config/loader.py` 解析主 YAML |
-| `config.yaml`、`inputs/current/*.csv` | 运行参数与原始表格 | 运行只读取主 YAML，参数表保存源表路径和摘要供复核 |
+| `config.yaml`、`inputs/current/*.csv` | 运行参数与原始表格 | 主 YAML 选择四张运行输入表，每次重复保存原始字节和摘要 |
 | `helpers/agents.py` | 植物、昆虫和群落 dataclass、数组转换与快照 | `biology/agents.py` |
 | `helpers/genetics.py`（554 行） | QTL 输入验证、等位目录、创始抽样、表型、SLiM 传递、遗传汇总 | `biology/genetics/qtl.py` 起步；仅在职责可独立时继续拆分 |
 | `helpers/slim_backend.py`、`slim_reproduction.slim` | 引擎发现、输入传输、原生交配及输出验证 | 一起迁入 `biology/genetics/`；修正源码目录层级对应的本地引擎查找路径 |

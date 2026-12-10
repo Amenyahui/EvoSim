@@ -19,7 +19,13 @@ evosim = "evo_sim.models.plant_insect.batch:main"
 include = ["evo_sim*"]
 
 [tool.setuptools.package-data]
-"evo_sim.models.plant_insect" = ["config.yaml"]
+"evo_sim.models.plant_insect" = [
+    "config.yaml",
+    "inputs/current/loci.csv",
+    "inputs/current/*alleles.csv",
+    "inputs/current/*founder_frequencies.csv",
+    "inputs/current/*reference_traits.csv",
+]
 "evo_sim.models.plant_insect.biology.genetics" = ["*.slim"]
 
 [tool.ruff]

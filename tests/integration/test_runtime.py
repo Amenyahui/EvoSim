@@ -12,8 +12,9 @@ from tests.support import config as tiny
 
 
 def same_results(actual, expected):
-    assert actual.keys() == expected.keys()
-    for key in actual:
+    keys = actual.keys() - {"input_table_bytes"}
+    assert keys == expected.keys() - {"input_table_bytes"}
+    for key in keys:
         if key == "metadata":
             assert actual[key]["status"] == expected[key]["status"]
         elif key == "snapshots":

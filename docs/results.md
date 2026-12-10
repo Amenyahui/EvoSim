@@ -19,6 +19,10 @@ python -m evo_sim.models.plant_insect.analysis.summarize_qtl_run --input <batch>
 汇总位于data/summary，不修改metadata或原始文件。完成执行、达到期限、有限期限存续和
 稳定共存是不同判断；计算保护中止之后保持unknown，不能填零当作灭绝。
 
+### 输入表快照
+
+每次重复目录下的 `inputs/` 含四张输入表的原字节副本。`metadata.json` 的 `input_sources` 保存主 YAML 中的来源路径、副本路径和 SHA-256。副本同时列入 `output_sha256`，审计读取结果目录核对，源表之后可以修改或移走。有效模拟参数仍保存在 `metadata.json` 的 `config` 中。
+
 ### 长程批次记录
 
 批次运行使用 `generation_stream_v1`：每次步进成功后将观察、出生（包括死亡幼虫）、
