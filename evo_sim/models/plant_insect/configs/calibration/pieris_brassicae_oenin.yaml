@@ -1,0 +1,33 @@
+# Empirical fit from van Loon (1988), chapter 6, table 4, experiment 2.
+# This configuration requires a PSM-axis calibration and a matched recruitment fit.
+extends: ../current_base.yaml
+calibration_evidence:
+  compound: oenin (malvidin 3-O-glucoside chloride)
+  insect: Pieris brassicae
+  larval_instar: 5
+  diet: semisynthetic diet with added oenin
+  feeding_window_hours: 96
+  assayed_concentration_range_mM: [0, 6.25]
+  larvae_per_concentration: 9
+  fit_method: weighted nonlinear least squares using published group standard errors
+  reference_dry_intake_mg_per_larva_per_window: 348.19720156764697
+  ec50_mM: 5.508048354507033
+  ec50_mM_approximate_95_ci: [4.2128827523548535, 7.201386428005724]
+  slope_approximate_95_ci: [0.8109720089317171, 1.4139704953837158]
+parameters:
+  model_version: '0.1.14'
+  chemical_processing:
+    nutrition_exponent: null
+    toxicity_weights: [0, 0]
+    antinutrition_weights: [0, 0]
+    feeding_response:
+      antifeedant:
+        axis: null
+        ec50: null  # EC50 in model-axis units, after concentration calibration.
+        slope: 1.0708363522086404
+        source: 'https://edepot.wur.nl/206170#page=157'
+      recruitment:
+        midpoint: null
+        slope: null
+        upper: null
+        source: null
