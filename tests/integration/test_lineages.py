@@ -27,7 +27,7 @@ def _fixture(root):
     folder = root / "data/case/rep01"
     (folder / "snapshots").mkdir(parents=True)
     (root / "audits").mkdir()
-    (root / "settings.json").write_text('{"version": "0.1.12"}', encoding="utf-8")
+    (root / "settings.json").write_text('{"version": "0.1.13"}', encoding="utf-8")
     (root / "audits/integrity_audit.json").write_text('{"runs": 1}', encoding="utf-8")
     pd.DataFrame([dict(case="case", replicate=1, generation=4, status="completed")]).to_csv(
         root / "data/run_status.csv", index=False
@@ -127,7 +127,7 @@ def _rehash(folder):
     (folder / "metadata.json").write_text(
         json.dumps(
             dict(
-                version="0.1.12",
+                version="0.1.13",
                 genetics_version="slim-qtl-6",
                 output_sha256=hashes,
             )
@@ -302,7 +302,7 @@ def test_v017_label_permutation_missing_detection_and_input_guards():
             raise AssertionError("invalid observation design accepted")
 
 
-def test_retained_nonreproductive_plant_lineage_continues_without_birth_flow():
+def test_nonoverlapping_lineage_reader_rejects_retained_parents():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         folder = _fixture(root)
@@ -326,20 +326,16 @@ def test_retained_nonreproductive_plant_lineage_continues_without_birth_flow():
         parents.loc[mask, "candidate_mate_probabilities"] = "[]"
         parents.to_csv(folder / "parents.csv", index=False)
         _rehash(folder)
-        frames = summarize(root, DESIGN)
-        plants = frames["transitions"].query("kind == 'plant'")
-        assert plants.retained_individuals.sum() == 8
-        assert plants.recruited_genetic_contribution.sum() == 0
-        events = frames["lineage_events"].query("kind == 'plant'")
-        assert not events.event.eq("termination").any()
-        assert events.query("generation > 0").event.eq("continue").all()
-        assert frames["mating"].query("kind == 'plant'").offspring_weighted_pairs.eq(0).all()
-        final = frames["memberships"].query("kind == 'plant' and generation == 4")
-        assert final.continuity_generations.eq(5).all()
+        try:
+            summarize(root, DESIGN)
+        except ValueError as error:
+            assert "nonoverlapping" in str(error)
+        else:
+            raise AssertionError("current reader accepted retained parents")
 
 
 if __name__ == "__main__":
     test_v017_unphased_matching_and_single_link_bridge()
     test_v017_saved_split_merge_extinction_and_network_balance()
     test_v017_label_permutation_missing_detection_and_input_guards()
-    print("PASS v0.1.12 operational lineages")
+    print("PASS v0.1.13 operational lineages")

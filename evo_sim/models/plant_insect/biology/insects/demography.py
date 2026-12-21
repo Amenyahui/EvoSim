@@ -1,4 +1,4 @@
-"""Demography mechanisms; equations preserved from v0.1.12."""
+"""Demography mechanisms; equations preserved from v0.1.13."""
 
 import numpy as np
 
@@ -31,15 +31,13 @@ def validate_sexual(c):
     if (
         not isinstance(provenance, dict)
         or provenance.get("source_kind") != "theoretical_placeholder"
-        or not isinstance(provenance.get("description"), str)
-        or not provenance["description"].strip()
         or not c.illustrative_only
     ):
         raise ValueError("sexual reproduction assumptions require theoretical provenance")
 
 
 def mating_candidates(labels, cells, donor, mother, radius, shape):
-    # ponytail: quadratic scan for bounded prototypes; patch indexing if profiling warrants it.
+    # Quadratic scan for bounded prototypes; patch indexing if profiling warrants it.
     candidates = []
     for i in range(len(labels)):
         mask = donor & (labels == labels[i]) & (distance(cells[i], cells, shape) <= radius)

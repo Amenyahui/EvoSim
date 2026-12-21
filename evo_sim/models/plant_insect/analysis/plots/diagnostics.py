@@ -21,6 +21,8 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Polygon
 from matplotlib.ticker import MaxNLocator
 
+from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS
+
 C = {
     "P1": "#326955",
     "P2": "#92B56D",
@@ -401,7 +403,7 @@ def figure_C(d, out, dpi):
 
     # Final generation's numbers; categories differ biologically (survivors vs mated mothers).
     ax = axes[1, 1]
-    if d.get("lifecycle_schema") != "dose-tolerance-lifecycle-2":
+    if d.get("lifecycle_schema") != "nonoverlapping-dose-tolerance-lifecycle-3":
         raise ValueError("Current recruitment diagnostics require stage-explicit larval ledgers")
     stages = ["N_start", "N_mothers_with_mates", "N_potential_eggs", "N_offspring", "N_next"]
     x = np.arange(len(stages))
@@ -1004,7 +1006,7 @@ def plot_sensitivity(path, out, dpi):
                 for ax, metric in zip(
                     axes[row],
                     (
-                        "plant_retention_fraction",
+                        "plant_survival_fraction",
                         "plant_establishment_fraction",
                         "plant_resource_fraction",
                     ),
@@ -1017,7 +1019,7 @@ def plot_sensitivity(path, out, dpi):
             axstyle(ax)
     for ax, title in zip(
         axes[0],
-        ("老株保留 / 轮初植物", "新建立株 / 繁殖提案", "轮初资源存量 / 最大容量"),
+        ("存活至繁殖 / 轮初植物", "新子代 / 繁殖提案", "轮初资源存量 / 最大容量"),
         strict=True,
     ):
         ax.set_title(title)
@@ -1080,9 +1082,9 @@ def main():
         plot_lineages(batch, a.out or batch.path / "figures/lineages", a.dpi)
         return
     version = read_settings(a.input).get("version")
-    if version != "0.1.12":
+    if version not in MODEL_PROTOCOLS:
         raise ValueError(
-            "Current diagnostics require model protocol 0.1.12; use frozen history for old results"
+            "Current diagnostics require model protocol 0.1.13 or 0.1.14; use frozen history for old results"
         )
     batch = Batch.open(a.input)
     out = a.out or batch.path / "figures"
@@ -1104,7 +1106,7 @@ def main():
     )
     GRID = tuple(meta["config"]["spatial"]["grid_shape"])
     raw_inputs = {}
-    if version == "0.1.12":
+    if version in MODEL_PROTOCOLS:
         for run in batch.status.itertuples(index=False):
             folder = run_path(batch.path, run.case, run.replicate)
             metadata = folder / "metadata.json"
@@ -1134,7 +1136,7 @@ def main():
 
     prepare_diagnostics(batch)
     d = load_data(batch.summary_dir)
-    d["lifecycle_schema"] = "dose-tolerance-lifecycle-2"
+    d["lifecycle_schema"] = "nonoverlapping-dose-tolerance-lifecycle-3"
     for key in ["population_timeseries", "trait_timeseries"]:
         frame = d[key]
         columns = ["case", "replicate", "generation", "species"]

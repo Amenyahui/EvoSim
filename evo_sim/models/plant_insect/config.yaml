@@ -1,49 +1,259 @@
-simulation_metadata:
-  device: cpu
-  calibration: false
-  num_steps_per_episode: 3
-  num_substeps_per_step: 1
-state:
-  initialization_function:
-    generator: initialize_community
-  agents:
-    plants:
-      properties:
-      - ids
-      - species
-      - defense
-      - voc_trait
-      - chemical_traits
-      - cells
-      - genotypes
-      - resource
-      - microsite
-    insects:
-      properties:
-      - ids
-      - species
-      - resistance
-      - preference
-      - sex
-      - cells
-      - genotypes
-      - birth_host_id
-      - birth_host_species
-      - adult_cohort
-substeps:
-  '0':
-    name: resource_coupled_plants_larval_recruitment
-    active_agents: []
-    transition:
-      advance:
-        generator: advance_generation
-        input_variables:
-          runtime: environment/runtime
-          agents: agents
-          terminated: terminated
-        output_variables:
-        - agents
-        - terminated
-        arguments:
-          fixed: {}
-parameters: {}
+# EvoSim model parameters and experiment designs.
+# Scenarios override the shared settings and can extend another named scenario.
+# See docs/parameters.md and docs/parameter_inventory.csv for design and evidence.
+# Null calibration fields are deliberately unset. See docs/parameters.md.
+default_scenario: current
+input_files:
+  species: inputs/current/species.csv
+  competition: inputs/current/competition.csv
+  loci: inputs/current/loci.csv
+  alleles: inputs/current/alleles.csv
+  founder_frequencies: inputs/current/founder_frequencies.csv
+  reference_traits: inputs/current/reference_traits.csv
+parameters:
+  plant_cost: 0.125
+  insect_cost: 0.125
+  candidate_size: 8
+  olfaction_mode: template
+  shuffle_voc: false
+  b: 1.0
+  tau: 1.0
+  outside_utility: 0.0
+  voc_cost: 0.05
+  choice_mode: outside
+  model_version: 0.1.13
+  max_individuals_safety: 5000
+  record_observations: true
+  spatial:
+    grid_shape: [10, 10]
+    search_radius: 2
+    plant_dispersal_radius: 1
+    insect_dispersal_radius: 1
+    initial_plant_cells: null
+    initial_insect_cells: null
+    competition_radius: 1
+  genetics:
+    phenotype_map:
+      effect_scale: 0.5
+      bounds: [0.0, 1.0]
+    slim:
+      executable: slim
+      timeout_seconds: 120
+    background:
+      plant: [0.0, 0.0, 0.0, 0.0, 0.0]
+      insect: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    max_alleles_safety: 100000
+    max_genotype_values_safety: 4000000
+  sexual_reproduction:
+    insect_founder_female_probability: 0.5
+    insect_offspring_female_probability: 0.5
+    insect_mate_radius: 2
+  functional_modules:
+    chemical_features: [0.0, 1.0]
+    processing_width: 0.25
+    sensory_width: 0.25
+    processing_idle: 0.1
+    sensory_half: 0.2
+    sensory_valence: [1.0, -1.0]
+    sensory_cost: 0.05
+  plant_demography:
+    background_mortality_rate: 0.01005033585350145
+    defoliation_mortality_rate: 0.13862943611198905
+    resource_recovery_rate: 0.6931471805599453
+    tolerance_recovery_rate: 0.6931471805599453
+  chemical_processing:
+    dose_scale: [1.0, 1.0]
+    processing_scale: [1.0, 1.0]
+    toxicity_weights: [1.0, 1.0]
+    antinutrition_weights: [0.1, 0.1]
+    nutrition_exponent: 1.0
+  contact_response:
+    intercept: 0.0
+    slope: 1.0
+
+# Experiment scenarios and batch interventions.
+scenarios:
+  current_base:
+    simulation_metadata:
+      num_steps_per_episode: 5
+    parameters:
+      seed: 20261021
+      genetics:
+        mutation_enabled:
+          plant: true
+          insect: true
+    batch:
+      replicates: 1
+      cases:
+      - name: qtl_mutating
+        overrides: {}
+      - name: mutation_off
+        overrides:
+          genetics:
+            mutation_enabled:
+              plant: false
+              insect: false
+  ten_plant_types:
+    input_files:
+      species: inputs/current/ten_plants_species.csv
+      competition: inputs/current/ten_plants_competition.csv
+      alleles: inputs/current/ten_plants_alleles.csv
+      founder_frequencies: inputs/current/ten_plants_founder_frequencies.csv
+      reference_traits: inputs/current/ten_plants_reference_traits.csv
+    simulation_metadata:
+      num_steps_per_episode: 30
+    parameters:
+      seed: 20261102
+      genetics:
+        mutation_enabled:
+          plant: false
+          insect: false
+    batch:
+      replicates: 4
+      cases:
+      - name: ten_types
+        overrides: {}
+      - name: ten_types_no_insects
+        overrides:
+          insect_sizes: [0]
+  current:
+    extends: ten_plant_types
+    simulation_metadata:
+      num_steps_per_episode: 5
+  current_200gen:
+    extends: current
+    simulation_metadata:
+      num_steps_per_episode: 200
+  current_single_ancestor:
+    input_files:
+      species: inputs/current/single_species.csv
+      competition: inputs/current/single_competition.csv
+      founder_frequencies: inputs/current/single_founder_frequencies.csv
+    simulation_metadata:
+      num_steps_per_episode: 3
+    parameters:
+      seed: 20261021
+      genetics:
+        mutation_enabled:
+          plant: true
+          insect: true
+    batch:
+      replicates: 1
+      cases:
+      - name: qtl_mutating
+        overrides: {}
+      - name: mutation_off
+        overrides:
+          genetics:
+            mutation_enabled:
+              plant: false
+              insect: false
+  demographic_sensitivity:
+    extends: current
+    simulation_metadata:
+      num_steps_per_episode: 200
+    batch:
+      cases:
+      - name: baseline
+        overrides: {}
+      - name: damage_off
+        overrides:
+          plant_demography:
+            defoliation_mortality_rate: 0.0
+      - name: damage_half
+        overrides:
+          plant_demography:
+            defoliation_mortality_rate: 0.06931471805599453
+      - name: recovery_half
+        overrides:
+          plant_demography:
+            resource_recovery_rate: 0.34657359027997264
+      - name: recovery_double
+        overrides:
+          plant_demography:
+            resource_recovery_rate: 1.3862943611198906
+      - name: competition_radius_zero
+        overrides:
+          spatial:
+            competition_radius: 0
+      - name: plants_only
+        overrides:
+          insect_sizes: [0]
+  initial_conditions:
+    extends: current_base
+    simulation_metadata:
+      num_steps_per_episode: 0
+    batch:
+      replicates: 4
+      cases:
+      - name: P20_H60
+        overrides:
+          plant_sizes: [10, 10]
+          insect_sizes: [60]
+      - name: P20_H6
+        overrides:
+          plant_sizes: [10, 10]
+          insect_sizes: [6]
+      - name: P60_H60
+        overrides:
+          plant_sizes: [30, 30]
+          insect_sizes: [60]
+      - name: P100_H60
+        overrides:
+          plant_sizes: [50, 50]
+          insect_sizes: [60]
+      - name: P20_H0
+        overrides:
+          plant_sizes: [10, 10]
+          insect_sizes: [0]
+      - name: P60_H0
+        overrides:
+          plant_sizes: [30, 30]
+          insect_sizes: [0]
+      - name: P100_H0
+        overrides:
+          plant_sizes: [50, 50]
+          insect_sizes: [0]
+  review_diagnostics:
+    extends: ten_plant_types
+    simulation_metadata:
+      num_steps_per_episode: 300
+    batch:
+      cases:
+      - name: baseline
+        overrides: {}
+      - name: mutation_on
+        overrides:
+          genetics:
+            mutation_enabled:
+              plant: true
+              insect: true
+      - name: plants_only
+        overrides:
+          insect_sizes: [0]
+      - name: plants_only_mutation_on
+        overrides:
+          insect_sizes: [0]
+          genetics:
+            mutation_enabled:
+              plant: true
+              insect: true
+      - name: global_host_search
+        overrides:
+          spatial:
+            search_radius: 5
+      - name: global_insect_mating
+        overrides:
+          sexual_reproduction:
+            insect_mate_radius: 5
+      - name: wide_insect_dispersal
+        overrides:
+          spatial:
+            insect_dispersal_radius: 5
+
+# Observation parameters only.
+analysis:
+  lineages:
+    distance_threshold: 0.25
+    minimum_cluster_size: 2
+    persistence_generations: 3

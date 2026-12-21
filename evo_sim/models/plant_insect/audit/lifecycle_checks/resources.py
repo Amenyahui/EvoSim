@@ -1,8 +1,28 @@
-"""Independent resources checks; equations preserved from v0.1.12 audit."""
+"""Independent resources checks; equations preserved from v0.1.13 audit."""
 
 import numpy as np
 
-from .events import close
+from .events import close, distance
+
+
+def local_density(state, c):
+    """Independently count focal-inclusive periodic neighbors from saved coordinates."""
+    labels, cells = state["plant_species"], state["plant_cells"]
+    names = [f"P{s + 1}" for s in range(len(c.plant_sizes))]
+    alpha = np.array([[c.plant_competition_alpha[i][j] for j in names] for i in names])
+    counts = np.array(
+        [
+            np.bincount(
+                labels[
+                    distance(cell, cells, c.spatial["grid_shape"])
+                    <= c.spatial["competition_radius"]
+                ],
+                minlength=len(names),
+            )
+            for cell in cells
+        ]
+    ).reshape(len(cells), len(names))
+    return 1 / (1 + np.sum(alpha[labels] * counts, axis=1))
 
 
 def vector(value, labels, prefix):

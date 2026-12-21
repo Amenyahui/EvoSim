@@ -7,27 +7,30 @@ from pathlib import Path
 
 import pandas as pd
 
-from evo_sim.core.config import merge_config
 from evo_sim.core.helpers import source_hashes
-from evo_sim.models.plant_insect.batch import SUCCESS_STATUSES, write_json
-from evo_sim.models.plant_insect.config.schema import Config, config_payload
+from evo_sim.models.plant_insect.config.protocol import replicate_parameters
+from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS, Config, config_payload
+from evo_sim.models.plant_insect.records.schema import SUCCESS_STATUSES, run_path
+from evo_sim.models.plant_insect.records.schema import report_directory as report_directory
+from evo_sim.models.plant_insect.records.storage import read_run_status, write_json
 
 if not __debug__:
     raise RuntimeError("Run scientific audits without python -O; assertions are required")
-
-
-def report_directory(batch):
-    return Path(batch).resolve() / "audits"
 
 
 def audit_run(path):
     """Check saved records; a valid failure ledger does not imply successful execution."""
     path = Path(path)
     meta = json.loads((path / "metadata.json").read_text(encoding="utf-8"))
-    if meta["version"] != "0.1.12":
+    if meta["version"] not in MODEL_PROTOCOLS:
         raise ValueError("Use the frozen historical source to audit a superseded model protocol")
     status = meta["status"]["status"]
     assert json.loads((path / "status.json").read_text(encoding="utf-8")) == meta["status"]
+    for name, source in meta.get("input_sources", {}).items():
+        if "snapshot" in source:
+            snapshot = f"inputs/{name}.csv"
+            assert source["snapshot"] == snapshot
+            assert meta["output_sha256"][snapshot] == source["sha256"]
     for name, digest in meta["output_sha256"].items():
         assert hashlib.sha256((path / name).read_bytes()).hexdigest() == digest, name
     if status == "invalid_parameter":
@@ -55,7 +58,7 @@ def audit(out, report_dir=None, allow_plot_source_drift=False, *, min_transition
     settings = json.loads((out / "settings.json").read_text(encoding="utf-8"))
     report_dir = Path(report_dir) if report_dir is not None else report_directory(out)
     report_dir.mkdir(parents=True, exist_ok=True)
-    status = pd.read_csv(out / "data" / "run_status.csv")
+    status = read_run_status(out / "data" / "run_status.csv")
     rows = []
     source_differences = []
     allowed_drift = (
@@ -71,8 +74,11 @@ def audit(out, report_dir=None, allow_plot_source_drift=False, *, min_transition
     assert len(status) == len(settings["spec"]["cases"]) * settings["spec"]["replicates"]
     for case in settings["spec"]["cases"]:
         for rep in range(1, settings["spec"]["replicates"] + 1):
-            path = out / "data" / case["name"] / f"rep{rep:02d}"
+            path = run_path(out, case["name"], rep)
             meta = json.loads((path / "metadata.json").read_text(encoding="utf-8"))
+            sources = (settings.get("pipeline") or {}).get("input_sources", {})
+            if any("snapshot" in source for source in sources.values()):
+                assert meta["input_sources"] == sources
             differences = {
                 key: {
                     "batch": settings["source_sha256"].get(key),
@@ -84,8 +90,7 @@ def audit(out, report_dir=None, allow_plot_source_drift=False, *, min_transition
             assert set(differences) <= allowed_drift, differences
             if differences:
                 source_differences.append(dict(case=case["name"], replicate=rep, files=differences))
-            expected = merge_config(settings["spec"]["base"], case["overrides"])
-            expected["seed"] += rep - 1
+            expected = replicate_parameters(settings["spec"]["base"], case["overrides"], rep)
             if meta["status"]["status"] != "invalid_parameter":
                 expected = config_payload(Config(**expected))
             assert meta["config"] == expected

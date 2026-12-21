@@ -11,6 +11,12 @@ def outputs(x):
 
 
 def plant_voc(D, independent, c, B=None, chemical=None):
+    """Return the genetic VOC coordinates and check alignment with the PSM defense vector.
+
+    ``independent`` and ``B`` are kept for interface stability with the historical
+    resource-informed signature; VOC is currently an independent chemical axis and
+    neither argument is read here.
+    """
     defense, V = outputs(chemical)
     if not np.array_equal(defense, D):
         raise ValueError("plant D is inconsistent with its genetic chemical modules")
@@ -18,4 +24,9 @@ def plant_voc(D, independent, c, B=None, chemical=None):
 
 
 def reference(c, B=None):
+    """Reference chemical traits for the observation panel.
+
+    ``B`` is retained for interface stability but is not read by the current
+    independent-chemical mapping.
+    """
     return outputs(c.observation_reference_traits["plant_chemical_traits"])

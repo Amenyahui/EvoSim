@@ -88,4 +88,4 @@ def test_zero_round_and_extinct_runs_do_not_fabricate_frequency_change():
                 assert not table.empty and table.N_next.eq(0).all()
                 assert table[COMPONENTS + ["delta_total"]].isna().all().all()
             meta = json.loads((path / "metadata.json").read_text())
-            assert meta["version"] == "0.1.12"
+            assert meta["version"] == "0.1.13"

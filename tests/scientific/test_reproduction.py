@@ -52,6 +52,7 @@ def test_v015_roles_zero_cost_multiplier_and_mate_boundaries():
                 "plant" if kind == 0 else "insect",
                 survival,
                 fecundity,
+                np.ones(len(population)),
                 runtime,
                 0,
             )

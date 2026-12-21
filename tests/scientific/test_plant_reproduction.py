@@ -10,10 +10,10 @@ from evo_sim.models.plant_insect.simulation.stages.adult_reproduction import sam
 from tests.support import config
 
 
-def test_cross_label_parents_and_retained_genotypes():
+def test_cross_label_parents_and_complete_cohort_replacement():
     c = config(plant_sizes=[1, 1], insect_sizes=[0], generations=2)
     c.plant_demography.update(background_mortality_rate=0, defoliation_mortality_rate=0)
-    c.plant_offspring_lambda = {"P1": 100.0, "P2": 100.0}
+    c.plant_offspring_lambda = {"P1": 20.0, "P2": 20.0}
     c.spatial.update(
         grid_shape=[1, 1],
         initial_plant_cells=[[0, 0], [0, 0]],
@@ -21,7 +21,6 @@ def test_cross_label_parents_and_retained_genotypes():
         search_radius=0,
         insect_dispersal_radius=0,
     )
-    c.plant_demography["microsites_per_cell"] = 6
     c.sexual_reproduction["insect_mate_radius"] = 0
     result = simulate(c)
     assert result["metadata"]["status"]["status"] == "completed"
@@ -29,13 +28,12 @@ def test_cross_label_parents_and_retained_genotypes():
     assert {r["maternal_species"] for r in births} == {"P1", "P2"}
     assert all(r["maternal_species"] != r["paternal_species"] for r in births)
     assert all(r["maternal_id"] != r["paternal_id"] for r in births)
-    initial = result["snapshots"][0]
-    for snapshot in result["snapshots"][1:]:
-        for i, ident in enumerate(initial["plant_ids"]):
-            j = np.flatnonzero(snapshot["plant_ids"] == ident)[0]
-            np.testing.assert_array_equal(
-                snapshot["plant_genotypes"][j], initial["plant_genotypes"][i]
-            )
+    for before, after in zip(result["snapshots"], result["snapshots"][1:]):
+        assert not np.intersect1d(before["plant_ids"], after["plant_ids"]).size
+        assert len(after["plant_ids"]) == sum(
+            row["kind"] == "plant" and row["generation"] == int(after["generation"])
+            for row in result["offspring"]
+        )
     assert {r["generation"] for r in result["parents"] if r["kind"] == "plant"} == {0, 1}
     transmissions = [r for r in result["gamete_transmissions"] if r["kind"] == "plant"]
     assert {r["copy"] for r in transmissions} == {0, 1}
@@ -68,7 +66,7 @@ def test_resource_limits_plant_reproduction():
     rng = [[np.random.default_rng(1)], [np.random.default_rng(2)]]
     runtime = SimpleNamespace(c=SimpleNamespace(), lp=np.array([100.0]), rng=[None, None, rng, rng])
     _, _, rows, survived = sample_parents(
-        pop, "plant", np.ones(3), np.array([1.0, 0.2, 0.0]), runtime, 0
+        pop, "plant", np.ones(3), np.array([1.0, 0.2, 0.0]), np.ones(len(pop)), runtime, 0
     )
     assert survived.all()
     assert [row["conditional_mu"] for row in rows] == [100, 20, 0]

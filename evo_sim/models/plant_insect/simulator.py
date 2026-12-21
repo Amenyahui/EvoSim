@@ -3,23 +3,20 @@
 from copy import deepcopy
 from pathlib import Path
 
-from evo_sim.core.registry import Registry
-from evo_sim.core.runner import ComputationalLimit, Runner
+from evo_sim.core import Registry, Runner
+from evo_sim.core.runner import ComputationalLimit
 from evo_sim.models.plant_insect.config.loader import read_config
+from evo_sim.models.plant_insect.config.protocol import validate_pipeline
 from evo_sim.models.plant_insect.config.schema import config_payload
 from evo_sim.models.plant_insect.simulation.lifecycle import AdvanceGeneration
 from evo_sim.models.plant_insect.simulation.runtime import fail, finalize, initialize_community
 
-MODEL_DIR = Path(__file__).resolve().parent
 
-
-def get_registry():
+def get_registry() -> Registry:
+    """Register the initializer and transition named in the model protocol."""
     registry = Registry()
-    for function, name, category in (
-        (initialize_community, "initialize_community", "initialization"),
-        (AdvanceGeneration, "advance_generation", "transition"),
-    ):
-        registry.register(function, name, category)
+    registry.register(initialize_community, "initialize_community", key="initialization")
+    registry.register(AdvanceGeneration, "advance_generation", key="transition")
     return registry
 
 
@@ -51,35 +48,25 @@ class PlantInsectRunner(Runner):
         return self.state
 
 
-def get_runner(config_path=None, *, config=None):
-    if config is not None and config_path is not None:
-        raise ValueError("Provide config or config_path, not both")
+def get_runner(
+    scenario: str | Path | None = None,
+    *,
+    config: dict | None = None,
+    config_path: str | Path | None = None,
+) -> PlantInsectRunner:
+    """Build a runner from a named scenario or an explicitly resolved configuration."""
+    if config is not None and (scenario is not None or config_path is not None):
+        raise ValueError("Provide config or a scenario/config path")
     if config is None:
-        config = read_config(config_path or MODEL_DIR / "configs/current.yaml")
-    if config["parameters"].get("model_version") != "0.1.12":
-        raise ValueError(
-            "Only current model protocol 0.1.12 executes; use the frozen history for old protocols"
-        )
-    steps = list(config["substeps"].values())
-    transitions = list(steps[0].get("transition", {}).values()) if len(steps) == 1 else []
-    if (
-        len(steps) != 1
-        or steps[0]["active_agents"]
-        or steps[0].get("observation")
-        or steps[0].get("policy")
-        or len(transitions) != 1
-        or transitions[0]["generator"] != "advance_generation"
-    ):
-        raise ValueError("Current protocol requires the adult/larval advance_generation lifecycle")
+        config = read_config(scenario, config_path=config_path)
+    validate_pipeline(config)
     return PlantInsectRunner(config, get_registry())
 
 
 def simulate(c, initial=None, *, runtime_config=None, record_sink=None):
     """Convenience API; every generation executes the configured substeps."""
     config = (
-        deepcopy(runtime_config)
-        if runtime_config is not None
-        else read_config(MODEL_DIR / "config.yaml")
+        deepcopy(runtime_config) if runtime_config is not None else read_config(load_tables=False)
     )
     config["parameters"] = config_payload(c)
     config["parameters"].pop("generations", None)

@@ -18,10 +18,7 @@ from evo_sim.models.plant_insect.biology.insects import sensory as _sensory
 from tests.scientific.test_independent_audit import reject_rehashed_tampering
 from tests.support import raises
 
-CONFIG = (
-    Path(__file__).resolve().parents[2]
-    / "evo_sim/models/plant_insect/configs/current_single_ancestor.yaml"
-)
+CONFIG = "current_single_ancestor"
 
 
 def module_config(**changes):
@@ -30,7 +27,6 @@ def module_config(**changes):
     values.update(generations=1, plant_sizes=[8], insect_sizes=[16])
     values.update(changes)
     c = Config(**values)
-    c.plant_demography.update(microsites_per_cell=4 * sum(c.plant_sizes))
     c.spatial.update(
         initial_plant_cells=[[0, 0]] * sum(c.plant_sizes),
         initial_insect_cells=[[0, 0]] * sum(c.insect_sizes),
@@ -145,7 +141,7 @@ def test_v017_current_contract_rejects_removed_settlement_and_preserves_formal_d
         old.functional_modules["adult_settlement_enabled"] = removed_value
         raises(old.validate)
         raises(lambda: simulate(old))
-    loaded = get_runner(CONFIG.with_name("current_200gen.yaml")).config
+    loaded = get_runner("current_200gen").config
     assert loaded["simulation_metadata"]["num_steps_per_episode"] == 200
     assert loaded["batch"]["replicates"] == 4
     base = loaded["parameters"]
@@ -167,7 +163,7 @@ def test_v017_native_lifecycle_independent_audit_and_tamper_rejection():
     c = module_config(generations=2)
     result = simulate(c)
     assert result["metadata"]["status"]["status"] == "completed"
-    assert result["metadata"]["version"] == "0.1.12"
+    assert result["metadata"]["version"] == "0.1.13"
     assert result["metadata"]["functional_schema"] == "expression-tuning-contact-3"
     first = result["snapshots"][0]
     assert first["insect_module_traits"].shape == (16, 10)

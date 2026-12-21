@@ -168,11 +168,9 @@ EvoSim/
 │           ├── config/
 │           │   ├── __init__.py
 │           │   ├── loader.py
-│           │   ├── schema.py
-│           │   └── input_loader.py
+│           │   └── schema.py
 │           │
-│           ├── configs/
-│           │   └── *.yaml
+│           ├── config.yaml
 │           │
 │           ├── inputs/
 │           │   └── current/
@@ -224,6 +222,8 @@ EvoSim/
 │           │
 │           ├── records/
 │           │   ├── __init__.py
+│           │   ├── schema.py
+│           │   ├── storage.py
 │           │   ├── observations.py
 │           │   ├── events.py
 │           │   └── contributions.py
@@ -330,7 +330,9 @@ Responsible for:
 
 Do not implement biological equations here.
 
-Keep experiment configurations in `configs/` and biological input data in `inputs/`.
+Keep runtime parameters, scenario overrides and input table paths in `config.yaml`. Fixed lifecycle rules and legacy audit fields belong in the model protocol.
+Record detailed parameter sources in `docs/parameter_inventory.csv` and experiment descriptions in `docs/parameters.md`.
+Declare the runtime input tables in `config.yaml`. Keep species baselines, competition, QTL loci, alleles, founder frequencies and reference traits under `inputs/`. Preserve the exact input bytes and their hashes in saved runs.
 
 ## 4.3 biology/
 
@@ -429,8 +431,10 @@ Includes:
 - Reproductive events.
 - Genetic contributions.
 - Stage-level records.
+- Output table schemas, run paths, and persistence of committed records.
 
 Recording code must not independently calculate biological outcomes.
+Audit and analysis may import the record format without importing the batch entry point.
 
 ## 4.6 audit/
 
@@ -1111,3 +1115,18 @@ supports reproduction. Retain independent audit reconstruction and transactional
 publication. Preserve v0.1.11 commit fd9ba73, its inputs and historical semantics;
 new readers must not reinterpret its outputs. SLiM's core genetic algorithm and
 speciation/reproductive-isolation mechanisms remain unchanged.
+
+# 19. Nonoverlapping Generations Protocol 0.1.13 (2026-12-04)
+
+The user authorized nonoverlapping plant generations and restoration of v0.1.7
+local density regulation, explicitly choosing alpha=0.02 within maternal labels
+and alpha=0.005 between labels. See `docs/model.md#nonoverlapping-generations`.
+Every parent exits after its reproduction opportunity; the next plant population
+contains only offspring, with reference feeding stock K each generation. Density
+acts on maternal fecundity through focal-inclusive periodic local counts; no
+microsite lottery or hard ecological population ceiling remains. Preserve v0.1.12
+within-generation survival and damage-induced tolerance recovery, QTL/SLiM,
+chemical defense, recognition, feeding and insect demography. Plant outcrossing
+remains global and nonself. Readers must reject superseded protocols rather than
+reinterpret historical records. Archive baseline `74ef150` and keep independent
+audit reconstruction and transactional publication.

@@ -38,7 +38,9 @@ def test_dependency_boundaries_and_independent_audit():
             if module.startswith(f"{MODEL}.config."):
                 forbidden.append(f"{MODEL}.analysis")
             if module.startswith(f"{MODEL}.audit."):
-                forbidden.append(f"{MODEL}.biology")
+                forbidden.extend(f"{MODEL}.{layer}" for layer in ("biology", "batch", "main"))
+            if module.startswith(f"{MODEL}.records."):
+                forbidden.extend(f"{MODEL}.{layer}" for layer in ("batch", "main"))
             for imported in imports:
                 assert not any(
                     imported == prefix or imported.startswith(prefix + ".") for prefix in forbidden
@@ -64,3 +66,21 @@ def test_legacy_analysis_commands_and_imports():
             timeout=30,
         )
         assert result.returncode == 0 and b"--input" in result.stdout, (name, result.stderr)
+
+
+def test_model_cli_and_batch_imports():
+    model = importlib.import_module(f"{MODEL}.main")
+    batch = importlib.import_module(f"{MODEL}.batch")
+    storage = importlib.import_module(f"{MODEL}.records.storage")
+    assert importlib.import_module("evo_sim.__main__").main is model.main
+    for name in ("GenerationSink", "save_result", "write_json"):
+        assert getattr(batch, name) is getattr(storage, name)
+    for module in ("evo_sim", f"{MODEL}.main", f"{MODEL}.batch"):
+        result = subprocess.run(
+            [sys.executable, "-m", module, "--help"],
+            cwd=ROOT,
+            capture_output=True,
+            timeout=30,
+        )
+        assert result.returncode == 0, (module, result.stderr)
+        assert all(flag in result.stdout for flag in (b"--scenario", b"--config", b"--out"))

@@ -1,5 +1,0 @@
-extends: ten_plant_types.yaml
-simulation_metadata:
-  num_steps_per_episode: 5
-batch:
-  purpose: Five-round development check of ten maternal chemical types with and without insects.

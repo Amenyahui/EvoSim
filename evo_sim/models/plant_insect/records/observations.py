@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from evo_sim.models.plant_insect.biology.insects.feeding import chemical_survival
+from evo_sim.models.plant_insect.biology.insects.feeding import chemical_survival, feeding_demand
 from evo_sim.models.plant_insect.biology.insects.host_selection import contact_acceptance
 from evo_sim.models.plant_insect.biology.insects.sensory import conditional_probabilities
 from evo_sim.models.plant_insect.biology.plants import chemistry
@@ -24,10 +24,11 @@ def standardized(state, c, B, w, generation):
     per_pool = resource_values(c.max_feeding_demand, [1] * len(c.insect_sizes), "H")
     maximum = np.broadcast_to(per_pool, (len(c.insect_sizes),))[state.insects.species]
     maximum = np.broadcast_to(maximum[:, None], (len(state.insects), len(D)))
+    concentrations = np.broadcast_to(D, (len(state.insects), *D.shape))
     q = chemical_survival(
-        np.broadcast_to(D, (len(state.insects), *D.shape)),
+        concentrations,
         state.insects.resistance[:, None, :],
-        maximum,
+        feeding_demand(concentrations, maximum, c.chemical_processing),
         maximum,
         c.chemical_processing,
     )["survival_probability"]

@@ -36,6 +36,7 @@ def test_maternal_sampling_moments_and_survival():
             "plant",
             runtime.e["S_plant"],
             runtime.e["fp"],
+            np.ones(len(population)),
             runtime,
             0,
         )

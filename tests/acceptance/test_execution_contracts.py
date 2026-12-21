@@ -10,7 +10,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pandas as pd
-import yaml
 
 from evo_sim.models.plant_insect import Config, get_runner, simulate
 from evo_sim.models.plant_insect.analysis.common import Batch
@@ -23,7 +22,7 @@ from evo_sim.models.plant_insect.batch import COLUMNS, run, save_result
 from evo_sim.models.plant_insect.config.schema import config_payload
 
 ROOT = Path(__file__).resolve().parents[2]
-CONFIG = ROOT / "evo_sim/models/plant_insect/configs/current_single_ancestor.yaml"
+CONFIG = "current_single_ancestor"
 
 
 def small_config(**changes):
@@ -31,7 +30,6 @@ def small_config(**changes):
     values.update(generations=1, plant_sizes=[8], insect_sizes=[16], choice_mode="forced")
     values.update(changes)
     c = Config(**values)
-    c.plant_demography.update(microsites_per_cell=max(1, 4 * sum(c.plant_sizes)))
     c.spatial.update(
         initial_plant_cells=[[0, 0]] * sum(c.plant_sizes),
         initial_insect_cells=[[0, 0]] * sum(c.insect_sizes),
@@ -121,44 +119,29 @@ def test_storage_budget_includes_initial_terminal_and_zero_birth_snapshots():
         result = simulate(zero)
         assert result["metadata"]["status"]["status"] == expected
         assert result["metadata"]["stored_genotype_values"] <= budget
-    # Full plant occupancy and a lone insect yield no newborns.
+    # A lone plant has no outcross donor; a lone insect has no mate.
     zero = small_config(plant_sizes=[1], insect_sizes=[1])
-    zero.plant_demography.update(
-        background_mortality_rate=0, defoliation_mortality_rate=0, microsites_per_cell=1
-    )
+    zero.plant_demography.update(background_mortality_rate=0, defoliation_mortality_rate=0)
     zero.spatial.update(
         grid_shape=[1, 1], search_radius=0, plant_dispersal_radius=0, insect_dispersal_radius=0
     )
     zero.sexual_reproduction["insect_mate_radius"] = 0
     initial = 2 * len(zero.genetics["loci"])
-    retained_plant_values = 2 * sum(l["organism"] == "plant" for l in zero.genetics["loci"])
-    zero.genetics["max_genotype_values_safety"] = initial + retained_plant_values
+    zero.genetics["max_genotype_values_safety"] = initial
     result = simulate(zero)
     assert result["metadata"]["status"]["status"] == "completed"
     assert not result["offspring"] and not result["metadata"]["slim_calls"]
     assert len(result["snapshots"]) == 2
-    assert (
-        stored_values(result)
-        == result["metadata"]["stored_genotype_values"]
-        == initial + retained_plant_values
-    )
+    assert stored_values(result) == result["metadata"]["stored_genotype_values"] == initial
 
 
 def test_missing_backend_cli_and_strict_execution_acceptance():
-    config = get_runner(CONFIG).config
-    config["parameters"] = config_payload(small_config())
-    config["parameters"].pop("generations")
-    config["simulation_metadata"]["num_steps_per_episode"] = 1
-    config["batch"] = dict(replicates=1, cases=[dict(name="missing", overrides={})])
     env = dict(os.environ, EVOSIM_SLIM="missing_evosim_slim_binary")
     with TemporaryDirectory() as tmp:
-        path = Path(tmp)
-        config_file = path / "missing.yaml"
-        config_file.write_text(yaml.safe_dump(config), encoding="utf-8")
-        output = path / "batch"
-        command = [sys.executable, "-m", "evo_sim.models.plant_insect.batch"]
+        output = Path(tmp) / "batch"
+        command = [sys.executable, "-m", "evo_sim"]
         failed = subprocess.run(
-            command + ["--config", str(config_file), "--out", str(output)],
+            command + ["--scenario", CONFIG, "--out", str(output)],
             env=env,
             cwd=ROOT,
             capture_output=True,
@@ -166,6 +149,7 @@ def test_missing_backend_cli_and_strict_execution_acceptance():
             check=False,
         )
         assert failed.returncode != 0
+        assert (output / "data/status.json").is_file(), (failed.stdout, failed.stderr)
         status = json.loads((output / "data/status.json").read_text(encoding="utf-8"))
         assert not status["execution_success"] and status["status"] == "failed"
         report = audit(output, min_transitions=1)
@@ -273,6 +257,36 @@ def test_zero_generation_is_valid_diagnosis_but_not_transition_acceptance():
         tables, _ = summarize_sensitivity(empty_path)
         assert tables["runs"].extinction_generation.eq(0).all()
         assert tables["trajectories"].insects.eq(0).all()
+
+
+def test_invalid_seed_is_auditable_and_preserves_unknown_outcomes():
+    c = small_config(generations=0)
+    spec = dict(
+        base=config_payload(c),
+        replicates=2,
+        cases=[dict(name="001", overrides={})]
+        + [
+            dict(name=name, overrides={"seed": seed})
+            for name, seed in (("text", "bad"), ("null", None), ("boolean", True))
+        ],
+    )
+    with TemporaryDirectory() as tmp:
+        path = run(spec, Path(tmp) / "batch")
+        report = audit(path)
+        assert report["integrity_status"] == "passed"
+        assert report["successful_runs"] == 2 and report["failed_runs"] == 6
+        assert not report["acceptance_passed"]
+        tables, _ = summarize_sensitivity(path)
+        valid = tables["runs"].case.eq("001")
+        assert tables["runs"].loc[valid, "seed"].astype(int).tolist() == [c.seed, c.seed + 1]
+        assert tables["runs"].loc[valid, "audited"].all()
+        assert tables["runs"].loc[~valid, "coexistence_outcome"].eq("unknown").all()
+        assert (
+            tables["runs"]
+            .loc[~valid, "audit_error"]
+            .eq("invalid parameter: no ecological state")
+            .all()
+        )
 
 
 if __name__ == "__main__":

@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import numpy as np
 
 from evo_sim.core.config import merge_config
@@ -8,8 +6,7 @@ from evo_sim.models.plant_insect.config.schema import Config
 
 
 def test_ten_plant_type_design():
-    path = Path(__file__).parents[2] / "evo_sim/models/plant_insect/configs/ten_plant_types.yaml"
-    design = read_config(path)
+    design = read_config("ten_plant_types")
     params = dict(design["parameters"], generations=30)
     cases = design["batch"]["cases"]
     assert design["simulation_metadata"]["num_steps_per_episode"] == 30
@@ -26,7 +23,11 @@ def test_ten_plant_type_design():
     assert "plant_selfing" not in params["sexual_reproduction"]
     assert "pollen_radius" not in params["sexual_reproduction"]
     assert params["spatial"]["grid_shape"] == [10, 10]
-    assert params["plant_demography"]["microsites_per_cell"] == 10
+    assert "microsites_per_cell" not in params["plant_demography"]
+    assert params["spatial"]["competition_radius"] == 1
+    assert params["plant_competition_alpha"]["P1"] == {
+        f"P{i}": 0.02 if i == 1 else 0.005 for i in range(1, 11)
+    }
 
     genetics = params["genetics"]
     alleles = genetics["alleles"]

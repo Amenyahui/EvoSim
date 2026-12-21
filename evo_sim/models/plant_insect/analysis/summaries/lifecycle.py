@@ -10,13 +10,15 @@ from evo_sim.models.plant_insect.analysis.common import (
     run_path,
 )
 from evo_sim.models.plant_insect.audit.run import audit_run
+from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS
+from evo_sim.models.plant_insect.records.storage import read_run_status
 
 
 def prepare_diagnostics(batch):
     """Reuse stage-neutral trait/genetic summaries; add adult endpoints and larval resource shares."""
     from evo_sim.models.plant_insect.analysis.summaries.qtl import summarize as summarize_genetics
 
-    assert read_settings(batch.path)["version"] == "0.1.12"
+    assert read_settings(batch.path)["version"] in MODEL_PROTOCOLS
     assert batch.audit["genetically_audited_runs"] == len(batch.status)
     if batch.status.generation.lt(1).any():
         raise ValueError(
@@ -96,9 +98,9 @@ def prepare_diagnostics(batch):
 
 def summarize(batch):
     settings = read_settings(batch)
-    if settings.get("version") != "0.1.12":
+    if settings.get("version") not in MODEL_PROTOCOLS:
         raise ValueError("summarize_lifecycle requires the current adult/larval ledgers")
-    status = pd.read_csv(batch / "data/run_status.csv")
+    status = read_run_status(batch / "data/run_status.csv")
     assert read_audit(batch)["runs"] == len(status)
     sources = dict(
         lifecycle_counts="populations",
@@ -201,26 +203,25 @@ def summarize_sensitivity(path):
     import json
     from pathlib import Path
 
-    from evo_sim.core.config import merge_config
     from evo_sim.models.plant_insect.analysis.common import sha256
+    from evo_sim.models.plant_insect.config.protocol import replicate_parameters
     from evo_sim.models.plant_insect.config.schema import Config, config_payload
 
     path = Path(path)
     settings = read_settings(path)
-    if settings.get("version") != "0.1.12":
+    if settings.get("version") not in MODEL_PROTOCOLS:
         raise ValueError("summarize_sensitivity requires the current model protocol")
     spec = settings["spec"]
     horizon = int(spec["base"]["generations"])
     status_file = path / "data/run_status.csv"
-    status = pd.read_csv(status_file) if status_file.exists() else pd.DataFrame()
+    status = read_run_status(status_file) if status_file.exists() else pd.DataFrame()
     if not status.empty and status.duplicated(["case", "replicate"]).any():
         raise ValueError("duplicate case/replicate")
     runs, trajectories, diagnostics, evidence = [], [], [], {}
     for case in spec["cases"]:
         for rep in range(1, spec["replicates"] + 1):
             name = case["name"]
-            expected = merge_config(spec["base"], case["overrides"])
-            expected["seed"] += rep - 1
+            expected = replicate_parameters(spec["base"], case["overrides"], rep)
             match = (
                 status[(status.case == name) & (status.replicate == rep)]
                 if not status.empty
@@ -262,12 +263,14 @@ def summarize_sensitivity(path):
                     raise ValueError("generation mismatch")
                 if entry.status != "invalid_parameter":
                     expected = config_payload(Config(**expected))
-                if meta["config"] != expected or int(entry.seed) != expected["seed"]:
-                    raise ValueError("case configuration or seed mismatch")
+                if meta["config"] != expected:
+                    raise ValueError("case configuration mismatch")
                 if meta["source_hash"] != settings["source_sha256"]:
                     raise ValueError("batch and run source fingerprints differ")
                 if entry.status == "invalid_parameter":
                     raise ValueError("invalid parameter: no ecological state")
+                if int(entry.seed) != expected["seed"]:
+                    raise ValueError("case seed mismatch")
                 terminal = int(entry.generation)
                 if entry.status == "completed" and terminal != horizon:
                     raise ValueError("completed run did not reach horizon")
@@ -367,7 +370,9 @@ def summarize_sensitivity(path):
                     newborns = plant_population.N_offspring.sum()
                     n_plants = plant_population.N_start.sum()
                     retained = plant_population.N_retained.sum()
-                    losses = n_plants - retained
+                    survived = plant_population.N_survived_to_reproduce.sum()
+                    losses = n_plants - survived
+                    cohort_exits = n_plants - retained
                     eligible = plant_parents.loc[plant_parents.eligible_as_mother.eq(True)]
                     reproductive = eligible[eligible.has_mate.eq(True)]
                     positive_stock = plants.R > 0
@@ -379,9 +384,13 @@ def summarize_sensitivity(path):
                         plant_propagules=propagules,
                         plant_newborns=newborns,
                         plant_losses=losses,
+                        plant_survived_to_reproduce=survived,
+                        plant_survival_fraction=survived / n_plants if n_plants else np.nan,
                         plant_net_change=retained + newborns - n_plants,
-                        plant_cycle_losses=losses,
-                        plant_cycle_replacement_fraction=newborns / losses if losses else np.nan,
+                        plant_cycle_losses=cohort_exits,
+                        plant_cycle_replacement_fraction=newborns / cohort_exits
+                        if cohort_exits
+                        else np.nan,
                         plant_expected_propagules=plant_parents.expected_propagules.sum(),
                         plant_reproduction_active=True,
                         plant_reproductive_mothers=len(eligible),

@@ -4,6 +4,7 @@ import json
 from contextlib import redirect_stdout
 from dataclasses import MISSING, fields
 from pathlib import Path
+from shutil import copytree
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -14,32 +15,42 @@ import yaml
 from evo_sim.core.config import merge_config
 from evo_sim.models.plant_insect import Config, get_runner, simulate
 from evo_sim.models.plant_insect.analysis.diagnose_initial_conditions import main as diagnose
-from evo_sim.models.plant_insect.audit.run import audit_run
+from evo_sim.models.plant_insect.audit.run import audit, audit_run
 from evo_sim.models.plant_insect.batch import save_result
 from evo_sim.models.plant_insect.biology.genetics.qtl import GeneticState
-from evo_sim.models.plant_insect.config.loader import read_config
+from evo_sim.models.plant_insect.config.loader import CONFIG_PATH, read_config
+from evo_sim.models.plant_insect.main import main
 from tests.support import config, raises
-
-CONFIGS = Path(__file__).resolve().parents[2] / "evo_sim/models/plant_insect/configs"
 
 
 def test_yaml_is_complete_and_missing_parameters_fail():
-    for path in CONFIGS.glob("*.yaml"):
-        loaded = read_config(path)
+    document = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
+    assert {"state", "substeps", "simulation_metadata"}.isdisjoint(document)
+    assert {"weights", "sigma", "parameter_provenance", "record_every"}.isdisjoint(
+        document["parameters"]
+    )
+    scenarios = document["scenarios"]
+    for name in scenarios:
+        loaded = read_config(name)
         values = dict(
             loaded["parameters"], generations=loaded["simulation_metadata"]["num_steps_per_episode"]
         )
         assert set(values) == {field.name for field in fields(Config)} - (
-            {"functional_modules"} if values["model_version"] != "0.1.12" else set()
-        ), path
+            {"study_site", "functional_modules"}
+            if values["model_version"] != "0.1.13"
+            else {"study_site"}
+        ), name
         for case in loaded["batch"]["cases"]:
             Config(**merge_config(values, case["overrides"])).validate()
     assert all(
         field.default is MISSING and field.default_factory is MISSING
         for field in fields(Config)
-        if field.name not in {"eta_shared", "functional_modules"}
+        if field.name not in {"eta_shared", "functional_modules", "study_site"}
     )
     values = dict(get_runner().config["parameters"], generations=1)
+    provenance = get_runner().config["parameters"]["parameter_provenance"]
+    provenance["plant_offspring_lambda"]["P1"]["kind"] = "measured"
+    assert provenance["plant_offspring_lambda"]["P2"]["kind"] == "theoretical_placeholder"
     for key in values:
         missing = {k: v for k, v in values.items() if k != key}
         if key in {"eta_shared", "functional_modules"}:
@@ -67,37 +78,40 @@ def test_yaml_is_complete_and_missing_parameters_fail():
 
 def test_nested_yaml_and_case_overrides_preserve_other_parameters():
     raises(lambda: merge_config({}, None))
-    original = read_config(CONFIGS / "current_base.yaml")
+    original = read_config("current_base")
     with TemporaryDirectory() as tmp:
-        path = Path(tmp) / "experiment.yaml"
-        path.write_text(
-            yaml.safe_dump(
-                dict(
-                    extends=str(CONFIGS / "current_base.yaml"),
-                    parameters=dict(
-                        genetics=dict(mutation_enabled=dict(plant=False)),
-                        spatial=dict(grid_shape=[8, 12], initial_plant_cells=[[1, 2]]),
-                    ),
-                    batch=dict(replicates=2),
-                )
+        path = Path(tmp) / "config.yaml"
+        document = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
+        document["scenarios"].update(
+            experiment=dict(
+                extends="current_base",
+                parameters=dict(
+                    genetics=dict(mutation_enabled=dict(plant=False)),
+                    spatial=dict(grid_shape=[8, 12], initial_plant_cells=[[1, 2]]),
+                ),
+                batch=dict(replicates=2),
             ),
-            encoding="utf-8",
+            child=dict(
+                extends="experiment", parameters=dict(spatial=dict(initial_plant_cells=None))
+            ),
+            cycle=dict(extends="cycle"),
         )
-        loaded = read_config(path)
-        assert loaded["parameters"]["genetics"]["mutation_enabled"] == dict(
-            plant=False, insect=True
-        )
-        assert (
-            loaded["parameters"]["genetics"]["loci"] == original["parameters"]["genetics"]["loci"]
-        )
-        assert loaded["parameters"]["spatial"]["grid_shape"] == [8, 12]
-        assert loaded["batch"]["cases"] == original["batch"]["cases"]
-        child = Path(tmp) / "child.yaml"
-        child.write_text(
-            "extends: experiment.yaml\nparameters:\n  spatial:\n    initial_plant_cells: null\n",
-            encoding="utf-8",
-        )
-        assert read_config(child)["parameters"]["spatial"]["initial_plant_cells"] is None
+        path.write_text(yaml.safe_dump(document), encoding="utf-8")
+        copytree(CONFIG_PATH.parent / "inputs", path.parent / "inputs")
+        with patch("evo_sim.models.plant_insect.config.loader.CONFIG_PATH", path):
+            loaded = read_config("experiment")
+            assert loaded["parameters"]["spatial"]["grid_shape"] == [8, 12]
+            assert loaded["parameters"]["genetics"]["mutation_enabled"] == dict(
+                plant=False, insect=True
+            )
+            assert (
+                loaded["parameters"]["genetics"]["loci"]
+                == original["parameters"]["genetics"]["loci"]
+            )
+            assert loaded["batch"]["cases"] == original["batch"]["cases"]
+            assert read_config("child")["parameters"]["spatial"]["initial_plant_cells"] is None
+            raises(lambda: read_config("cycle"))
+            raises(lambda: read_config("missing"))
     base = copy.deepcopy(original["parameters"])
     base["genetics"]["loci"][0]["mutation_rate"] = 0.123
     case = merge_config(base, original["batch"]["cases"][1]["overrides"])
@@ -154,17 +168,86 @@ def test_initial_diagnostics_reads_scenarios_and_replicates_from_yaml():
     with TemporaryDirectory() as tmp:
         path, out = Path(tmp) / "initial.yaml", Path(tmp) / "result"
         scenario = dict(
-            extends=str(CONFIGS / "initial_conditions.yaml"),
+            extends="initial_conditions",
             batch=dict(
                 replicates=2,
                 cases=[dict(name="custom", overrides=dict(plant_sizes=[2, 3], insect_sizes=[0]))],
             ),
         )
-        path.write_text(yaml.safe_dump(scenario), encoding="utf-8")
-        args = ["diagnose", "--config", str(path), "--out", str(out)]
-        with patch("sys.argv", args), redirect_stdout(io.StringIO()):
+        document = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
+        document["scenarios"]["custom"] = scenario
+        path.write_text(yaml.safe_dump(document), encoding="utf-8")
+        copytree(CONFIG_PATH.parent / "inputs", path.parent / "inputs")
+        args = ["diagnose", "--scenario", "custom", "--out", str(out)]
+        with (
+            patch("evo_sim.models.plant_insect.config.loader.CONFIG_PATH", path),
+            patch("sys.argv", args),
+            redirect_stdout(io.StringIO()),
+        ):
             diagnose()
+        inputs = out / "data/custom/rep01/inputs"
+        assert {p.stem for p in inputs.glob("*.csv")} == {
+            "species",
+            "competition",
+            "loci",
+            "alleles",
+            "founder_frequencies",
+            "reference_traits",
+        }
         frame = pd.read_csv(out / "data/summary/initial_conditions_raw.csv")
         assert frame.replicate.tolist() == [1, 2]
         assert (frame.case == "custom").all()
         assert (frame.plants == 5).all() and (frame.insects == 0).all()
+
+
+def test_external_experiment_yaml_inheritance_and_execution():
+    inputs = CONFIG_PATH.parent / "inputs/current"
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        parent = root / "parent" / "experiment.yaml"
+        child = root / "child" / "experiment.yaml"
+        parent.parent.mkdir()
+        child.parent.mkdir()
+        species = parent.parent / "species.csv"
+        competition = child.parent / "competition.csv"
+        species.write_bytes((inputs / "single_species.csv").read_bytes())
+        competition.write_bytes((inputs / "single_competition.csv").read_bytes())
+        parent.write_text(
+            yaml.safe_dump(
+                dict(extends="current_single_ancestor", input_files=dict(species="species.csv"))
+            ),
+            encoding="utf-8",
+        )
+        child.write_text(
+            yaml.safe_dump(
+                dict(
+                    extends="../parent/experiment.yaml",
+                    input_files=dict(competition="competition.csv"),
+                    parameters=dict(plant_sizes=[8], insect_sizes=[6]),
+                    simulation_metadata=dict(num_steps_per_episode=1),
+                    batch=dict(replicates=1, cases=[dict(name="external", overrides={})]),
+                )
+            ),
+            encoding="utf-8",
+        )
+        loaded = read_config(child)
+        assert loaded == read_config(config_path=child) == get_runner(config_path=child).config
+        assert get_runner(str(child)).config == loaded
+        for name, file in (("species", species), ("competition", competition)):
+            assert Path(loaded["input_sources"][name]["path"]) == file
+            assert loaded["input_table_bytes"][f"inputs/{name}.csv"] == file.read_bytes()
+        raises(lambda: read_config("current", config_path=child))
+        cycle = root / "cycle.yaml"
+        cycle.write_text("extends: cycle.yaml\n", encoding="utf-8")
+        raises(lambda: read_config(config_path=cycle))
+        catalog = root / "catalog.yaml"
+        catalog.write_bytes(CONFIG_PATH.read_bytes())
+        copytree(CONFIG_PATH.parent / "inputs", root / "inputs")
+        assert (
+            read_config("current_base", config_path=catalog)["parameters"]
+            == read_config("current_base")["parameters"]
+        )
+        out = root / "batch"
+        with redirect_stdout(io.StringIO()):
+            main(["--config", str(child), "--out", str(out)])
+            assert audit(out, min_transitions=1)["acceptance_passed"]

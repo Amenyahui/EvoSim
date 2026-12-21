@@ -1,4 +1,4 @@
-"""Resource stock, finite establishment and atomic-storage contracts."""
+"""Nonoverlapping cohorts, local density, within-generation recovery and rollback."""
 
 import copy
 from types import SimpleNamespace
@@ -7,20 +7,18 @@ import numpy as np
 
 from evo_sim.models.plant_insect import get_runner, simulate
 from evo_sim.models.plant_insect.biology.plants.demography import plant_resource_update
-from evo_sim.models.plant_insect.biology.spatial import establish_propagules
+from evo_sim.models.plant_insect.biology.spatial import local_competition
+from evo_sim.models.plant_insect.config.schema import config_payload
 from tests.support import config, raises
 
 
 def plant_config(**changes):
-    c = config(**dict(dict(plant_sizes=[2, 0], insect_sizes=[0], generations=10), **changes))
-    c.plant_demography.update(
-        background_mortality_rate=0.0,
-        defoliation_mortality_rate=0.0,
-        microsites_per_cell=4,
-    )
+    c = config(**dict(dict(plant_sizes=[2, 0], insect_sizes=[0], generations=4), **changes))
+    c.plant_demography.update(background_mortality_rate=0.0, defoliation_mortality_rate=0.0)
     c.spatial.update(
         grid_shape=[1, 1],
         search_radius=0,
+        competition_radius=0,
         plant_dispersal_radius=0,
         insect_dispersal_radius=0,
         initial_plant_cells=[[0, 0]] * sum(c.plant_sizes),
@@ -32,8 +30,6 @@ def plant_config(**changes):
 
 
 def runner_for(c):
-    from evo_sim.models.plant_insect.config.schema import config_payload
-
     r = get_runner()
     r.config["parameters"] = config_payload(c)
     r.config["parameters"].pop("generations")
@@ -46,16 +42,12 @@ def test_resource_equations_and_invalid_stock():
     c = plant_config()
     spec = c.plant_demography
     spec.update(background_mortality_rate=np.log(2), defoliation_mortality_rate=np.log(4))
-    post, deficit, survival, recovered = plant_resource_update(
-        [10.0, 4.0, 0.0],
-        [0.0, 2.0, 0.0],
-        [10.0, 8.0, 10.0],
-        spec,
-        np.zeros_like([10.0, 4.0, 0.0], dtype=float),
+    post, damage, survival, recovered = plant_resource_update(
+        [10.0, 4.0, 0.0], [0.0, 2.0, 0.0], [10.0, 8.0, 10.0], spec, np.zeros(3)
     )
     np.testing.assert_allclose(post, [10, 2, 0])
-    np.testing.assert_allclose(deficit, [0, 0.5, 0])
-    np.testing.assert_allclose(survival, 0.5 * 4**-deficit)
+    np.testing.assert_allclose(damage, [0, 0.5, 0])
+    np.testing.assert_allclose(survival, 0.5 * 4**-damage)
     np.testing.assert_allclose(recovered, [10, 5, 5])
     for stock, consumed, capacity in (
         ([-1], [0], [2]),
@@ -63,19 +55,15 @@ def test_resource_equations_and_invalid_stock():
         ([1], [2], [2]),
         ([0], [0], [0]),
     ):
-        raises(
-            lambda: plant_resource_update(
-                stock, consumed, capacity, spec, np.zeros_like(stock, dtype=float)
-            )
-        )
-    for key in ("sP0", "plant_competition_alpha"):
-        values = dict(get_runner().config["parameters"], generations=1, **{key: 1})
-        from evo_sim.models.plant_insect import Config
-
-        raises(lambda: Config(**values), TypeError)
-    bad = copy.deepcopy(c)
-    bad.resource_capacity["P1"] = 0
-    raises(bad.validate)
+        raises(lambda: plant_resource_update(stock, consumed, capacity, spec, np.zeros(1)))
+    for key in ("microsites_per_cell", "newborn_resource_fraction"):
+        bad = copy.deepcopy(c)
+        bad.plant_demography[key] = 1
+        raises(bad.validate)
+    for invalid in (-0.1, float("nan"), True, "0.02"):
+        bad = copy.deepcopy(c)
+        bad.plant_competition_alpha["P1"]["P2"] = invalid
+        raises(bad.validate)
 
 
 def test_low_resource_without_feeding_is_not_damage_and_recovers():
@@ -86,83 +74,78 @@ def test_low_resource_without_feeding_is_not_damage_and_recovers():
     np.testing.assert_allclose(recovered, 6.25)
 
 
-def test_initial_sites_are_unique_and_explicit_overflow_is_rejected():
-    c = plant_config()
-    c.plant_demography["microsites_per_cell"] = 1
-    raises(c.validate)
-    c.spatial.update(grid_shape=[2, 2], initial_plant_cells=None)
-    c.plant_sizes = [2, 2]
-    first, second = runner_for(c), runner_for(c)
-    sites = first.state["agents"]["plants"]["microsite"]
-    assert len(sites) == len(set(sites)) == 4
-    np.testing.assert_array_equal(sites, second.state["agents"]["plants"]["microsite"])
+def test_periodic_density_counts_focal_once_and_respects_matrix_direction():
+    c = plant_config(plant_sizes=[2, 1])
+    c.spatial.update(grid_shape=[3, 3], initial_plant_cells=None, competition_radius=0)
+    cells, labels = np.array([[0, 0], [0, 1], [2, 2]]), np.array([0, 1, 0])
+    alpha = np.array([[0.2, 0.1], [0.4, 0.3]])
+    np.testing.assert_allclose(
+        local_competition(cells, labels, alpha, c), 1 / np.array([1.2, 1.3, 1.2])
+    )
+    for radius in (1, 3):
+        c.spatial["competition_radius"] = radius
+        np.testing.assert_allclose(
+            local_competition(cells, labels, alpha, c), 1 / np.array([1.5, 2.1, 1.5])
+        )
+    np.testing.assert_array_equal(local_competition(cells, labels, np.zeros((2, 2)), c), np.ones(3))
 
 
-def test_full_sites_retain_adults_without_manufacturing_newborns():
-    c = plant_config()
-    c.plant_demography["microsites_per_cell"] = 2
-    result = simulate(c)
-    assert result["metadata"]["status"]["status"] == "completed"
-    assert result["plant_proposals"] and not result["offspring"]
-    assert not result["gamete_transmissions"] and not result["metadata"]["slim_calls"]
-    for state in result["snapshots"]:
-        np.testing.assert_array_equal(state["plant_ids"], [0, 1])
-        np.testing.assert_array_equal(state["plant_microsite"], [0, 1])
-    plants = [p for p in result["populations"] if p["kind"] == "plant" and p["species"] == "P1"]
-    assert all(p["N_retained"] == p["N_next"] == 2 and p["N_offspring"] == 0 for p in plants)
-
-
-def test_each_round_establishment_and_newborn_resource():
-    c = plant_config()
+def test_single_cell_has_no_hard_capacity_or_parent_retention():
+    c = plant_config(generations=1)
     c.plant_offspring_lambda = {"P1": 20.0, "P2": 20.0}
     result = simulate(c)
     assert result["metadata"]["status"]["status"] == "completed"
-    births = [p for p in result["offspring"] if p["kind"] == "plant"]
-    assert len(births) == 2 and {p["generation"] for p in births} == {1}
-    new_ids = {p["offspring_id"] for p in births}
-    for parent in result["parents"]:
-        if parent["kind"] == "plant":
-            assert parent["expected_maternal_offspring"] is None
-            assert parent["reproduction_active"]
-            if parent["individual_id"] in new_ids:
-                assert parent["eligible_as_mother"]
-                assert parent["conditional_mu"] > 0
-    assert {row["reproduction_round"] for row in result["plant_proposals"]} == set(range(10))
-    for newborn in births:
-        state = result["snapshots"][1]
-        i = np.flatnonzero(state["plant_ids"] == newborn["offspring_id"])[0]
-        assert state["plant_resource"][i] == c.plant_demography["newborn_resource_fraction"]
-        assert newborn["paternal_id"] != newborn["maternal_id"]
+    before, after = result["snapshots"]
+    assert len(after["plant_ids"]) > len(before["plant_ids"])
+    assert not np.intersect1d(before["plant_ids"], after["plant_ids"]).size
+    assert (after["plant_cells"] == 0).all() and "plant_microsite" not in after
+    for p in result["populations"]:
+        if p["kind"] == "plant":
+            assert p["N_retained"] == 0 and p["N_next"] == p["N_offspring"]
 
 
-def test_shared_lottery_is_unbiased_and_never_fills_untargeted_sites():
+def test_all_generations_are_newborn_cohorts_with_full_reference_resource():
+    result = simulate(plant_config())
+    assert result["metadata"]["status"]["status"] == "completed"
+    for before, after in zip(result["snapshots"], result["snapshots"][1:]):
+        assert not np.intersect1d(before["plant_ids"], after["plant_ids"]).size
+        np.testing.assert_array_equal(after["plant_resource"], np.ones(len(after["plant_ids"])))
+        ids = {
+            r["offspring_id"]
+            for r in result["offspring"]
+            if r["kind"] == "plant" and r["generation"] == int(after["generation"])
+        }
+        assert ids == set(after["plant_ids"])
+    for row in result["parents"]:
+        assert row["expected_maternal_offspring"] is not None
+        assert np.isclose(row["conditional_mu"], row["lambda_s"] * row["F_i"] * row["phi_i"])
+        assert np.isclose(
+            row["expected_maternal_offspring"],
+            row["S_i"] * row["mate_probability"] * row["conditional_mu"],
+        )
+
+
+def test_all_density_regulated_offspring_get_native_genotypes_without_lottery():
+    c = plant_config(generations=1)
+    c.plant_offspring_lambda = {"P1": 20.0, "P2": 20.0}
+    result = simulate(c)
+    assert len(result["offspring"]) == len(result["plant_proposals"]) > 2
+    assert all(row["established"] and row["microsite"] is None for row in result["plant_proposals"])
+    assert len(result["gamete_transmissions"]) == 20 * len(result["offspring"])
+    assert [call["offspring_count"] for call in result["metadata"]["slim_calls"]] == [
+        len(result["offspring"])
+    ]
+
+
+def test_cohort_storage_budget_and_failure_rollback():
     c = plant_config()
-    c.plant_demography["microsites_per_cell"] = 1
-    c.spatial["grid_shape"] = [2, 2]
-    rng = np.random.default_rng(771)
-    counts = np.zeros(4, int)
-    for _ in range(2000):
-        winners, sites = establish_propagules(np.zeros((4, 2), int), [], c, rng)
-        assert len(winners) == 1 and sites[winners[0]] == 0
-        counts[winners[0]] += 1
-    assert np.all(np.abs(counts / counts.sum() - 0.25) < 0.04), counts
-    winners, sites = establish_propagules(np.zeros((4, 2), int), [0], c, rng)
-    assert not len(winners) and (sites == -1).all()
-
-
-def test_survivor_snapshot_budget_and_failure_rollback():
-    c = plant_config(generations=4)
-    c.plant_demography["microsites_per_cell"] = 2
+    c.plant_offspring_lambda = {"P1": 20.0, "P2": 20.0}
     initial = 2 * sum(c.plant_sizes) * 10
-    c.genetics["max_genotype_values_safety"] = initial * 5
-    passed = simulate(c)
-    assert passed["metadata"]["status"]["status"] == "completed"
-    assert passed["metadata"]["stored_genotype_values"] == initial * 5
     c.genetics["max_genotype_values_safety"] = 2 * initial - 1
     r = runner_for(c)
     before = copy.deepcopy(r.state["agents"])
     rt = r.state["environment"]["runtime"]
-    rng_before = copy.deepcopy(rt.rng)
+    rng_before, spatial_before = copy.deepcopy(rt.rng), copy.deepcopy(rt.spatial_rng)
     r.step(1)
     assert r.result["metadata"]["status"]["status"] == "computational_limit"
     assert r.result["metadata"]["stored_genotype_values"] == initial
@@ -174,54 +157,30 @@ def test_survivor_snapshot_budget_and_failure_rollback():
         for old_taxon, new_taxon in zip(rng_before[phase], rt.rng[phase], strict=True):
             for old, new in zip(old_taxon, new_taxon, strict=True):
                 assert old.bit_generator.state == new.bit_generator.state
+    assert [r.bit_generator.state for r in spatial_before] == [
+        r.bit_generator.state for r in rt.spatial_rng
+    ]
 
 
-def test_only_established_seedlings_get_native_genotypes():
-    c = plant_config(generations=1)
-    c.plant_demography.update(microsites_per_cell=3)
-    c.plant_offspring_lambda = {"P1": 20.0, "P2": 20.0}
-    result = simulate(c)
-    assert result["metadata"]["status"]["status"] == "completed"
-    assert len(result["offspring"]) == 1
-    assert len(result["plant_proposals"]) > 1
-    assert sum(row["established"] for row in result["plant_proposals"]) == 1
-    assert len(result["gamete_transmissions"]) == 20
-    assert [call["offspring_count"] for call in result["metadata"]["slim_calls"]] == [1]
-    assert result["snapshots"][1]["plant_ids"].tolist() == [0, 1, 2]
-
-
-def test_feeding_uses_carried_stock_then_survivors_regrow():
+def test_tolerance_supports_current_reproduction_without_stock_inheritance():
     c = plant_config(generations=2, insect_sizes=[2], choice_mode="forced")
+    c.contact_response["intercept"] = 1000
     r = runner_for(c)
     r.state["agents"]["insects"]["sex"][:] = [0, 1]
     rt = r.state["environment"]["runtime"]
     rt.rng[3][1][0] = SimpleNamespace(poisson=lambda mu: np.full(len(mu), 12, int))
     r.step()
     assert r.result["metadata"]["status"]["status"] == "completed"
-    first = [row for row in r.result["plants"] if row["generation"] == 0]
-    second = [row for row in r.result["plants"] if row["generation"] == 1]
-    assert sum(row["X"] for row in first) > 0
+    assert sum(row["X"] for row in r.result["plants"]) > 0
     parents = {
-        row["individual_id"]: row
+        (row["generation"], row["individual_id"]): row
         for row in r.result["parents"]
-        if row["kind"] == "plant" and row["generation"] == 0
+        if row["kind"] == "plant"
     }
-    for row in first:
-        expected_f = max(0, 1 - row["defense_cost"] - row["voc_cost"])
-        expected_f *= row["resource_after_recovery"] / row["resource_capacity"]
-        assert np.isclose(parents[row["plant_id"]]["F_i"], expected_f)
-        assert np.isclose(row["W_plant"], parents[row["plant_id"]]["W_i"])
-        assert row["resource_after_recovery"] >= row["resource_after_feeding"]
-    following = {row["plant_id"]: row for row in second}
-    for before in first:
-        after = following[before["plant_id"]]
-        expected = 1 - (1 - before["resource_after_feeding"]) * np.exp(-before["recovery_rate"])
-        assert before["resource_next"] == after["R"] == expected
-    assert any(row["R"] < row["resource_capacity"] for row in second)
-
-
-if __name__ == "__main__":
-    for name, check in list(globals().items()):
-        if name.startswith("test_") and callable(check):
-            check()
-            print(f"PASS {name}", flush=True)
+    for row in r.result["plants"]:
+        parent = parents[row["generation"], row["plant_id"]]
+        factor = max(0, 1 - row["defense_cost"] - row["voc_cost"])
+        factor *= row["resource_after_recovery"] / row["resource_capacity"]
+        assert np.isclose(parent["F_i"], factor)
+        assert np.isclose(parent["W_i"], parent["S_i"] * factor * row["density_phi"])
+        assert row["resource_next"] is None and row["R"] == row["resource_capacity"]

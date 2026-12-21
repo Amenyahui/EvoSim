@@ -11,7 +11,7 @@ import numpy as np
 from evo_sim.core.runner import ComputationalLimit
 from evo_sim.models.plant_insect.biology import traits as modules
 from evo_sim.models.plant_insect.biology.genetics.slim_backend import SlimError, reproduce
-from evo_sim.models.plant_insect.config.schema import normalized_bounds, numeric
+from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS, normalized_bounds, numeric
 
 KINDS = ("plant", "insect")
 
@@ -66,7 +66,7 @@ def validate(c, K):
     if not isinstance(g, dict) or set(g) != required:
         raise ValueError("genetics requires the complete inline qtl schema; unknown keys rejected")
     if (
-        c.model_version != "0.1.12"
+        c.model_version not in MODEL_PROTOCOLS
         or c.mapping != "independent_psm_voc"
         or g["mode"] != "sexual_qtl"
         or g["schema_version"] != "slim-qtl-6"
@@ -108,14 +108,16 @@ def validate(c, K):
     }:
         raise ValueError("genetic mapping, mutation, founders and limits need provenance")
     for entry in g["provenance"].values():
-        if (
-            not isinstance(entry, dict)
-            or entry.get("source_kind")
-            not in {"theoretical_placeholder", "implementation_choice", "empirical"}
-            or not isinstance(entry.get("description"), str)
-            or not entry["description"].strip()
+        if not isinstance(entry, dict) or entry.get("source_kind") not in {
+            "theoretical_placeholder",
+            "implementation_choice",
+            "empirical",
+        }:
+            raise ValueError("genetic provenance requires a recognized source_kind")
+        if entry["source_kind"] == "empirical" and (
+            not isinstance(entry.get("description"), str) or not entry["description"].strip()
         ):
-            raise ValueError("genetic parameter provenance requires source_kind and description")
+            raise ValueError("empirical genetics requires a source description")
         if entry["source_kind"] == "theoretical_placeholder" and not c.illustrative_only:
             raise ValueError("uncalibrated genetics requires illustrative_only")
     loci = {}
@@ -479,7 +481,7 @@ class GeneticState:
                     frequencies = dict(zip(ids.tolist(), (counts / (2 * n)).tolist())) if n else {}
                     he = 1 - sum(p * p for p in frequencies.values()) if n else np.nan
                     ho = float(np.mean(copies[:, 0] != copies[:, 1])) if n else np.nan
-                    # ponytail: full locus catalogs suit short fixtures; sparse time series needed at large scale.
+                    # Full locus catalogs suit short fixtures; sparse time series needed at large scale.
                     for allele in self.alleles:
                         if allele.locus_id == locus["locus_id"]:
                             rows.append(

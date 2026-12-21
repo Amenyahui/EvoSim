@@ -1,16 +1,16 @@
 """Read-only operational QTL clusters, ancestry events and stage-explicit event networks.
 
-Run with --input <batch> --design <observation.yaml>. Outputs are confined to the
+Run with --input <batch>; thresholds come from config.yaml. Outputs are confined to the
 batch's data/summary/lineages directory. These clusters are not confirmed species.
 """
 
+import hashlib
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import yaml
 
 from evo_sim.core.io import atomic_csv
 from evo_sim.models.plant_insect.analysis import lineage_observations
@@ -23,6 +23,8 @@ from evo_sim.models.plant_insect.analysis.common import (
     sha256,
     write_json,
 )
+from evo_sim.models.plant_insect.config.loader import read_analysis_config
+from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS
 
 UNASSIGNED = "unassigned"
 UNKNOWN = "unknown"
@@ -44,11 +46,7 @@ TABLE_COLUMNS = {
 
 def read_design(design):
     """Validate the three observation-only thresholds; no implicit defaults."""
-    values = (
-        dict(design)
-        if isinstance(design, dict)
-        else yaml.safe_load(Path(design).read_text(encoding="utf-8"))
-    )
+    values = design
     keys = {"distance_threshold", "minimum_cluster_size", "persistence_generations"}
     if not isinstance(values, dict) or set(values) != keys:
         raise ValueError(f"lineage design requires exactly {sorted(keys)}")
@@ -89,7 +87,7 @@ def cluster_genotypes(ids, pools, genotypes, *, kind, generation, design):
             i = root[i]
         return i
 
-    # ponytail: O(N²L) time, O(NL) working memory; partition/index if large batches need it.
+    # O(N²L) time, O(NL) working memory; partition/index if large batches need it.
     for i in range(len(ids)):
         candidates = np.flatnonzero((pools == pools[i]) & (np.arange(len(ids)) > i))
         a, b = g[i], g[candidates]
@@ -131,8 +129,11 @@ def _source(mapping, ident):
 def _summarize_run(folder, design, ancestry_reference_generation=None):
     """Return tables from one saved run without calling simulation functions."""
     metadata = json.loads((folder / "metadata.json").read_text(encoding="utf-8"))
-    if metadata["version"] != "0.1.12" or metadata.get("genetics_version") != "slim-qtl-6":
-        raise ValueError("lineages require current 0.1.12 / slim-qtl-6 saved ledgers")
+    if (
+        metadata["version"] not in MODEL_PROTOCOLS
+        or metadata.get("genetics_version") != "slim-qtl-6"
+    ):
+        raise ValueError("lineages require a supported model / slim-qtl-6 saved ledgers")
     hashes = {}
 
     def checked(name):
@@ -216,39 +217,20 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
             )
             mappings[t, kind], groups[t, kind] = mapping, current
             incoming, outgoing, weights = defaultdict(set), defaultdict(set), Counter()
-            retained_weights = Counter()
             if t:
                 births = offspring[(offspring.kind == kind) & (offspring.adult_cohort == t)]
                 recruits = births[births.recruited]
                 previous = mappings[t - 1, kind]
-                retained_ids = set(mapping) & set(previous) if kind == "plant" else set()
-                if set(recruits.offspring_id) & retained_ids or (
-                    set(recruits.offspring_id) | retained_ids != set(mapping)
-                ):
-                    raise ValueError(
-                        f"{kind} retained adults and recruits do not match snapshot {t}"
-                    )
-                prior = states[t - 1]
-                previous_index = {int(ident): i for i, ident in enumerate(prior[kind + "_ids"])}
-                current_index = {int(ident): i for i, ident in enumerate(state[kind + "_ids"])}
-                for ident in sorted(retained_ids):
-                    left, right = previous_index[ident], current_index[ident]
-                    for suffix in ("_species", "_genotypes", "_cells", "_microsite"):
-                        key = kind + suffix
-                        if (
-                            key in prior
-                            and key in state
-                            and not np.array_equal(prior[key][left], state[key][right])
-                        ):
-                            raise ValueError(f"retained {kind} {ident} changed {key}")
-                    source, target = previous[ident], mapping[ident]
-                    retained_weights[source, target] += 1
+                if set(mapping) & set(previous):
+                    raise ValueError("nonoverlapping generations cannot contain retained parents")
+                if set(recruits.offspring_id) != set(mapping):
+                    raise ValueError(f"{kind} recruits do not match snapshot {t}")
                 for child in recruits.itertuples(index=False):
                     target = mapping[int(child.offspring_id)]
                     for ident in (child.maternal_id, child.paternal_id):
                         source = _source(previous, ident)
                         weights[source, target] += 0.5
-                for source, target in sorted(set(weights) | set(retained_weights)):
+                for source, target in sorted(weights):
                     if source in groups[t - 1, kind] and target in current:
                         incoming[target].add(source)
                         outgoing[source].add(target)
@@ -260,15 +242,13 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
                             source_cluster=source,
                             target_cluster=target,
                             recruited_genetic_contribution=weights[source, target],
-                            retained_individuals=retained_weights[source, target],
+                            retained_individuals=0,
                         )
                     )
                 for old, details in groups[t - 1, kind].items():
                     if not outgoing[old]:
                         pool_alive = np.any(pools == details["compatibility_pool"])
-                        represented = any(
-                            source == old for source, _ in set(weights) | set(retained_weights)
-                        )
+                        represented = any(source == old for source, _ in weights)
                         tables["lineage_events"].append(
                             dict(
                                 generation=t,
@@ -281,8 +261,6 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
                                 else (
                                     "observation_not_detected"
                                     if represented
-                                    else "no_retained_or_recruited_descendants"
-                                    if kind == "plant"
                                     else "no_recruited_descendants"
                                 ),
                                 event_scope="operational_component",
@@ -536,10 +514,10 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
 
 
 def summarize(batch, design, ancestry_reference_generation=None):
-    """Summarize an audited v0.1.12 batch; return output tables for further inspection."""
+    """Summarize an audited v0.1.13 batch; return output tables for further inspection."""
     batch = batch if isinstance(batch, Batch) else Batch.open(Path(batch))
-    if read_settings(batch.path).get("version") != "0.1.12":
-        raise ValueError("lineages require a v0.1.12 batch")
+    if read_settings(batch.path).get("version") not in MODEL_PROTOCOLS:
+        raise ValueError("lineages require a supported model protocol")
     settings = read_design(design)
     collected, inputs, processing = defaultdict(list), {}, []
     for run in batch.status.itertuples(index=False):
@@ -587,7 +565,9 @@ def summarize(batch, design, ancestry_reference_generation=None):
             observation_helper_sha256=sha256(Path(lineage_observations.__file__)),
             ancestry_reference_generation=ancestry_reference_generation,
             design=settings,
-            design_sha256=sha256(design) if not isinstance(design, dict) else None,
+            design_sha256=hashlib.sha256(
+                json.dumps(settings, sort_keys=True).encode("utf-8")
+            ).hexdigest(),
             input_sha256=inputs,
             biological_species_confirmed=False,
             distance="1 - locuswise maximum matching allele copies / (2 * number of loci)",
@@ -617,10 +597,9 @@ def summarize(batch, design, ancestry_reference_generation=None):
 
 def main():
     parser = batch_parser(__doc__)
-    parser.add_argument("--design", type=Path, required=True)
     parser.add_argument("--ancestry-reference-generation", type=int)
     args = parser.parse_args()
-    summarize(args.input, args.design, args.ancestry_reference_generation)
+    summarize(args.input, read_analysis_config("lineages"), args.ancestry_reference_generation)
 
 
 if __name__ == "__main__":

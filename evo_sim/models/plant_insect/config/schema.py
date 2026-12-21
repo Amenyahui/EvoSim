@@ -1,8 +1,11 @@
 """Configuration for the current model protocol."""
 
 from dataclasses import asdict, dataclass
+from urllib.parse import urlsplit
 
 import numpy as np
+
+MODEL_PROTOCOLS = ("0.1.13", "0.1.14")
 
 
 def species_units(value, sizes, name, allow_zero=False):
@@ -180,11 +183,11 @@ DEMOGRAPHY = dict(
     plant_survival="bernoulli",
     insect_survival="bernoulli",
     offspring_distribution_given_survival="poisson",
-    plant_density_stage="vacant_microsite_lottery",
+    plant_density_stage="local_maternal_fecundity",
     insect_independent_density_factor=False,
     immigration=False,
     seed_bank=False,
-    plant_overlapping_generations=True,
+    plant_overlapping_generations=False,
     insect_overlapping_generations=False,
 )
 
@@ -203,6 +206,37 @@ def numeric(value, name, positive=False):
             f"{name} must be finite numeric and " + ("positive" if positive else "nonnegative")
         )
     return value
+
+
+def valid_reference(source):
+    if not isinstance(source, str):
+        return False
+    parsed = urlsplit(source)
+    return parsed.scheme == "https" and bool(parsed.hostname)
+
+
+def validate_feeding_response(response):
+    if not isinstance(response, dict) or set(response) != {"antifeedant", "recruitment"}:
+        raise ValueError("feeding_response requires antifeedant and recruitment fits")
+    fields = {
+        "antifeedant": {"axis", "ec50", "slope", "source"},
+        "recruitment": {"midpoint", "slope", "upper", "source"},
+    }
+    for name, required in fields.items():
+        fit = response[name]
+        if not isinstance(fit, dict) or set(fit) != required:
+            raise ValueError(f"feeding_response.{name} requires exactly {sorted(required)}")
+        if not valid_reference(fit["source"]):
+            raise ValueError(f"feeding_response.{name} requires an HTTPS data or study citation")
+        numeric(fit["slope"], f"{name}.slope", positive=True)
+    deterrence = response["antifeedant"]
+    recruitment = response["recruitment"]
+    if deterrence["axis"] not in ("PSM1", "PSM2"):
+        raise ValueError("antifeedant.axis must identify the calibrated PSM1 or PSM2 axis")
+    numeric(deterrence["ec50"], "antifeedant.ec50", positive=True)
+    numeric(recruitment["midpoint"], "recruitment.midpoint", positive=True)
+    if numeric(recruitment["upper"], "recruitment.upper", positive=True) > 1:
+        raise ValueError("recruitment.upper must be a probability in (0,1]")
 
 
 def normalized_bounds(value, name):
@@ -233,10 +267,11 @@ class Config(_ResourceConfig):
     plant_offspring_lambda: object
     insect_offspring_lambda: object
     plant_demography: object
+    plant_competition_alpha: object
     demography: object
     illustrative_only: object
     parameter_provenance: object
-    study_site: object
+    study_site: str | None = None
     max_individuals_safety: object
     record_observations: bool
     spatial: object
@@ -259,13 +294,13 @@ class Config(_ResourceConfig):
                 "nonnegative generations and record_every=1 required for full demographic audit"
             )
         if (
-            self.model_version != "0.1.12"
-            or self.life_history != "resource_coupled_plants_larval_insects"
+            self.model_version not in MODEL_PROTOCOLS
+            or self.life_history != "nonoverlapping_plants_larval_insects"
             or not isinstance(self.genetics, dict)
             or self.genetics.get("schema_version") != "slim-qtl-6"
         ):
             raise ValueError(
-                "current model_version=0.1.12 and slim-qtl-6 resource-coupled plant life history required"
+                "model_version=0.1.13 or 0.1.14 and slim-qtl-6 nonoverlapping life history required"
             )
         if self.demography != DEMOGRAPHY or any(
             type(self.demography[k]) is not type(v) for k, v in DEMOGRAPHY.items()
@@ -278,20 +313,22 @@ class Config(_ResourceConfig):
             or not 1 <= self.max_individuals_safety < 2**63
         ):
             raise ValueError("explicit positive int64 max_individuals_safety required")
-        if (
-            type(self.illustrative_only) is not bool
-            or not isinstance(self.study_site, str)
-            or not self.study_site.strip()
+        if type(self.illustrative_only) is not bool:
+            raise ValueError("explicit illustrative_only required")
+        if self.study_site is not None and (
+            not isinstance(self.study_site, str) or not self.study_site.strip()
         ):
-            raise ValueError("explicit illustrative_only and study_site required")
+            raise ValueError("study_site must be a nonempty string when supplied")
         ps, hs = names("P", self.plant_sizes), names("H", self.insect_sizes)
         self.resolved_demography()
+        self.resolved_competition()
         self.validate_plant_demography()
         self.validate_ecology()
         provenance = self.parameter_provenance
         required = {
             "plant_offspring_lambda": ps,
             "insect_offspring_lambda": hs,
+            "plant_competition_alpha": ps,
         }
         if not isinstance(provenance, dict) or not set(required) | {
             "inherited_ecology",
@@ -307,18 +344,26 @@ class Config(_ResourceConfig):
             if not isinstance(group, dict) or set(group) != set(keys):
                 raise ValueError(f"provenance {field} species keys mismatch")
             for key in keys:
-                entries.append(group[key])
+                if field == "plant_competition_alpha":
+                    if not isinstance(group[key], dict) or set(group[key]) != set(ps):
+                        raise ValueError("alpha provenance needs every recipient/competitor pair")
+                    entries.extend(group[key].values())
+                else:
+                    entries.append(group[key])
         entries += [
             provenance[key] for key in ("inherited_ecology", "resources", "plant_demography")
         ]
         for entry in entries:
-            if (
-                not isinstance(entry, dict)
-                or entry.get("kind") not in ("measured", "sourced", "theoretical_placeholder")
-                or not isinstance(entry.get("source"), str)
-                or not entry["source"].strip()
+            if not isinstance(entry, dict) or entry.get("kind") not in (
+                "measured",
+                "sourced",
+                "theoretical_placeholder",
             ):
-                raise ValueError("each parameter provenance requires kind and nonempty source")
+                raise ValueError("each parameter provenance requires a recognized kind")
+            if entry["kind"] != "theoretical_placeholder" and (
+                not isinstance(entry.get("source"), str) or not entry["source"].strip()
+            ):
+                raise ValueError("measured or sourced parameters require a source")
             if entry["kind"] == "theoretical_placeholder" and not self.illustrative_only:
                 raise ValueError("theoretical placeholders require illustrative_only=true")
         # Validate unchanged ecology through a small positive-count proxy; do not alter real zero species.
@@ -374,6 +419,14 @@ class Config(_ResourceConfig):
         li = species_map(self.insect_offspring_lambda, hs, "insect_offspring_lambda", True)
         return lp, li
 
+    def resolved_competition(self) -> np.ndarray:
+        """Return the nonnegative local competition matrix, rows recipient/columns competitor."""
+        ps = names("P", self.plant_sizes)
+        alpha = self.plant_competition_alpha
+        if not isinstance(alpha, dict) or set(alpha) != set(ps):
+            raise ValueError("plant_competition_alpha needs a complete species matrix")
+        return np.stack([species_map(alpha[s], ps, "alpha row") for s in ps])
+
     def validate_plant_demography(self):
         spec = self.plant_demography
         rates = (
@@ -382,29 +435,24 @@ class Config(_ResourceConfig):
             "resource_recovery_rate",
             "tolerance_recovery_rate",
         )
-        required = set(rates) | {
-            "newborn_resource_fraction",
-            "microsites_per_cell",
-        }
+        required = set(rates)
         if not isinstance(spec, dict) or set(spec) != required:
             raise ValueError(f"plant_demography requires exactly {sorted(required)}")
         for key in rates:
             numeric(spec[key], key)
-        for key in ("microsites_per_cell",):
-            if type(spec[key]) is not int or not 1 <= spec[key] < 2**63:
-                raise ValueError(f"{key} must be a positive int64 integer")
-        numeric(spec["newborn_resource_fraction"], "newborn_resource_fraction")
-        if spec["newborn_resource_fraction"] > 1:
-            raise ValueError("newborn_resource_fraction must be in [0,1]")
 
     def validate_ecology(self):
-        """Require explicit theoretical dose, nutritional and contact parameters."""
+        """Validate feeding fits and the explicit chemical and contact provenance."""
         processing = self.chemical_processing
         vectors = {"dose_scale", "processing_scale", "toxicity_weights", "antinutrition_weights"}
-        if not isinstance(processing, dict) or set(processing) != vectors | {
-            "nutrition_exponent",
-            "provenance",
-        }:
+        required = vectors | {"provenance"}
+        if self.model_version == "0.1.14":
+            required.add("feeding_response")
+            if isinstance(processing, dict) and processing.get("nutrition_exponent", False) is None:
+                required.add("nutrition_exponent")
+        else:
+            required.add("nutrition_exponent")
+        if not isinstance(processing, dict) or set(processing) != required:
             raise ValueError("complete chemical_processing parameters required")
         for name in vectors:
             values = np.asarray(processing[name])
@@ -417,20 +465,36 @@ class Config(_ResourceConfig):
                 raise ValueError(
                     f"chemical_processing.{name} requires two nonnegative finite coefficients"
                 )
-        numeric(processing["nutrition_exponent"], "nutrition_exponent")
+        if self.model_version == "0.1.14":
+            validate_feeding_response(processing["feeding_response"])
+        else:
+            numeric(processing["nutrition_exponent"], "nutrition_exponent")
         contact = self.contact_response
         if not isinstance(contact, dict) or set(contact) != {"intercept", "slope", "provenance"}:
             raise ValueError("contact_response requires intercept, slope and provenance")
         if type(contact["intercept"]) not in (int, float) or not np.isfinite(contact["intercept"]):
             raise ValueError("finite contact intercept required")
         numeric(contact["slope"], "contact slope")
-        for spec in (processing, contact):
+        if self.model_version == "0.1.14" and any(
+            any(processing[key]) for key in ("toxicity_weights", "antinutrition_weights")
+        ):
+            provenance = processing["provenance"]
+            if (
+                not isinstance(provenance, dict)
+                or provenance.get("kind") != "empirical_fit"
+                or not valid_reference(provenance.get("source"))
+            ):
+                raise ValueError(
+                    "active v0.1.14 chemical penalties require an empirical fit citation"
+                )
+            theoretical_specs = (contact,)
+        else:
+            theoretical_specs = (processing, contact)
+        for spec in theoretical_specs:
             provenance = spec["provenance"]
             if (
                 not isinstance(provenance, dict)
                 or provenance.get("kind") != "theoretical_placeholder"
-                or not isinstance(provenance.get("source"), str)
-                or not provenance["source"].strip()
                 or not self.illustrative_only
             ):
                 raise ValueError("new ecological equations require explicit theoretical provenance")
