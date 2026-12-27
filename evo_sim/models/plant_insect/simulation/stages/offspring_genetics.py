@@ -7,6 +7,7 @@ import numpy as np
 
 from evo_sim.models.plant_insect.biology.agents import CommunityState
 from evo_sim.models.plant_insect.biology.genetics.qtl import GeneticState
+from evo_sim.models.plant_insect.simulation.genetic_feedback import offspring_genotypes
 
 from .oviposition import Oviposition
 
@@ -21,6 +22,7 @@ class OffspringGenetics:
     hids: np.ndarray
     hrecords: list[dict]
     next_h: int
+    feedback_ledger: list[dict]
 
 
 def inherit_offspring(
@@ -36,7 +38,9 @@ def inherit_offspring(
     genetic.transmissions = runtime.genetic.transmissions.copy()
     genetic.rng = copy.deepcopy(runtime.genetic.rng)
     runtime.stage = "insect_meiosis_mutation"
-    hvalues, child_hl, hids, hrecords, next_h = genetic.fertilize(
+    hvalues, child_hl, hids, hrecords, next_h, ledger = offspring_genotypes(
+        runtime,
+        genetic,
         insects.genotypes,
         hl,
         insects.ids,
@@ -53,4 +57,5 @@ def inherit_offspring(
         hids=hids,
         hrecords=hrecords,
         next_h=next_h,
+        feedback_ledger=ledger,
     )

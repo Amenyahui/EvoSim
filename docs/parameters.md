@@ -57,6 +57,34 @@ v0.1.12 的化学、遗传、识别、摄入和耐受参数保持，旧版本完
 保留旧PSM1/PSM2、VOC2和八个昆虫坐标的输入效应中心，没有根据新模拟结果反向调整。
 SLiM 5.2双亲遗传及标记重组算法不变；新增位点导致抽样和轨迹不与旧协议相同。
 
+### P0-1 植物竞争对照
+
+`plant_competition.mode` 默认为 `maternal_label`，使用植物母源标签的竞争矩阵。
+`homogeneous` 对所有标签组合使用同一系数。该模式仅用于理论对照。选择
+`alpha0_source: fixed` 时显式填写 `alpha0`。选择 `alpha0_source: founder_exposure` 时，
+系数由创始状态的总竞争暴露除以总邻居计数确定，邻居含焦点植株。输入矩阵和实际使用的
+系数均记录在运行元数据中。
+
+### P0-3 遗传反馈实验
+
+省略 `genetic_feedback` 时采用常规双亲遗传，有昆虫时对应 E1。显式声明处理时，填写下表的
+`protocol_id`、`plant`、`insect`，并设置 `panel_source: founder_snapshot` 和非空的
+`provenance` 研究来源。YAML 中的 `'on'`、`'off'` 应加引号。E1–E4 要求初始昆虫总数大于零，
+E5–E6 要求初始昆虫总数为零，例如 `insect_sizes: [0]`。
+
+| protocol_id | plant | insect | 初始昆虫 |
+| --- | --- | --- | --- |
+| E1 | on | on | 有 |
+| E2 | on | off | 有 |
+| E3 | off | on | 有 |
+| E4 | off | off | 有 |
+| E5 | on | na | 无 |
+| E6 | off | na | 无 |
+
+`genetics.mutation_enabled` 独立控制替换前 SLiM 传递中的突变。关闭遗传反馈的类群进入实际选择的
+基因型来自创始库，替换过程中被丢弃的突变仍在审计原账中保留。试验解释及记录格式见
+[冻结创始库协议](model.md#founder-genetic-feedback)。
+
 ## 摄入与化学处理
 
 下表记录 v0.1.13 的参数。v0.1.14 的拟合参数和来源字段见[拒食和招募](#antifeedant-recruitment-design)。

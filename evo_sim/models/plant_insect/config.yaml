@@ -70,6 +70,19 @@ parameters:
   contact_response:
     intercept: 0.0
     slope: 1.0
+  # Local plant competition mode.
+  # C1 maternal_label executes the competition table (alpha 0.02 within / 0.005 between
+  # maternal source labels). C0 homogeneous replaces every entry with one label-independent
+  # coefficient. alpha0 is never chosen from a simulation outcome.
+  plant_competition:
+    mode: maternal_label
+    alpha0: null
+    alpha0_source: null
+    provenance:
+      kind: theoretical_placeholder
+
+  # Omit genetic_feedback for ordinary biparental inheritance (implicit E1
+  # with insects). Research plans explicitly declare founder-panel treatments.
 
 # Experiment scenarios and batch interventions.
 scenarios:

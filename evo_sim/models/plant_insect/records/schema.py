@@ -3,6 +3,7 @@
 from pathlib import Path
 
 SUCCESS_STATUSES = {"completed", "all_species_extinct"}
+NO_GENETIC_TRANSMISSION = "no_real_genetic_transmission"
 COLUMNS = {
     "events": (
         "oviposition_event_id egg_index generation reproduction_round adult_cohort seed "
@@ -109,6 +110,35 @@ COLUMNS["plant_proposals"] = (
     "event_id reproduction_round offspring_generation maternal_id propagule_index cell_row cell_col "
     "established microsite offspring_id"
 )
+
+PANEL_DRAW_COLUMNS = (
+    "replaced_by_panel panel_genotype_id panel_species panel_draw_stream intervention_generation"
+)
+FEEDBACK_COLUMNS = {
+    "offspring": f"{PANEL_DRAW_COLUMNS} genetic_attribution_reason",
+    "gamete_transmissions": PANEL_DRAW_COLUMNS,
+    "mutations": "discarded_by_intervention",
+    "allele_catalog": "discarded_by_intervention",
+    "parents": "genetic_attribution_reason",
+    "allele_contributions": "genetic_attribution_reason",
+    "host_flows": "ecological_parent_role_contribution genetic_attribution_reason",
+    "lagged_networks": "ecological_recruitment_contribution genetic_attribution_reason",
+    "founder_genotype_panel": "kind panel_species panel_genotype_id genotype",
+    "genetic_feedback_ledger": (
+        "intervention_generation kind panel_species panel_sha256 panel_size "
+        "draws replaced_count panel_draw_stream"
+    ),
+}
+
+
+def result_columns(result):
+    """Keep the historical columns unless a founder-panel intervention is enabled."""
+    if "genetic_feedback_ledger" not in result:
+        return COLUMNS
+    columns = COLUMNS.copy()
+    for name, extension in FEEDBACK_COLUMNS.items():
+        columns[name] = f"{columns.get(name, '')} {extension}".strip()
+    return columns
 
 
 def run_path(batch, case, replicate):

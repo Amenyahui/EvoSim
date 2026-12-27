@@ -3,7 +3,7 @@
 import copy
 import json
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from itertools import combinations
 
 import numpy as np
@@ -221,6 +221,7 @@ class Allele:
     parent_allele_id: int | None
     birth_generation: int
     effect: tuple
+    discarded_by_intervention: bool = False
 
 
 class GeneticState:
@@ -460,7 +461,7 @@ class GeneticState:
         mutation_counts = Counter(
             (event["species"], event["locus_id"])
             for event in self.events
-            if event["generation"] == generation
+            if event["generation"] == generation and not event.get("discarded_by_intervention")
         )
         for kind, count in zip(KINDS, sizes):
             pop = state.plants if kind == "plant" else state.insects
@@ -483,7 +484,10 @@ class GeneticState:
                     ho = float(np.mean(copies[:, 0] != copies[:, 1])) if n else np.nan
                     # Full locus catalogs suit short fixtures; sparse time series needed at large scale.
                     for allele in self.alleles:
-                        if allele.locus_id == locus["locus_id"]:
+                        if (
+                            allele.locus_id == locus["locus_id"]
+                            and not allele.discarded_by_intervention
+                        ):
                             rows.append(
                                 dict(
                                     common,
@@ -518,6 +522,15 @@ class GeneticState:
                     offset += trait.shape[1]
         return rows
 
+    def discard_mutations_since(self, first_event: int) -> None:
+        """Retain new mutation events and alleles solely to verify discarded crosses."""
+        for event in self.events[first_event:]:
+            event["discarded_by_intervention"] = True
+            allele_id = event["allele_id"]
+            self.alleles[allele_id] = replace(
+                self.alleles[allele_id], discarded_by_intervention=True
+            )
+
     def haplotype_summary(self, state, generation, sizes):
         rows = []
         for kind, count in zip(KINDS, sizes):
@@ -550,7 +563,12 @@ class GeneticState:
 
         return dict(
             genetic_loci=[encoded(x) for x in self.spec["loci"]],
-            allele_catalog=[encoded(asdict(x)) for x in self.alleles],
+            allele_catalog=[
+                encoded(
+                    {k: v for k, v in asdict(x).items() if k != "discarded_by_intervention" or v}
+                )
+                for x in self.alleles
+            ],
             mutations=[encoded(x) for x in self.events],
             gamete_transmissions=[encoded(x) for x in self.transmissions],
         )

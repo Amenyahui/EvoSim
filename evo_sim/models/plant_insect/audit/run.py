@@ -8,8 +8,12 @@ from pathlib import Path
 import pandas as pd
 
 from evo_sim.core.helpers import source_hashes
+from evo_sim.models.plant_insect.audit.lifecycle_checks.events import (
+    saved_config,
+    saved_config_payload,
+)
 from evo_sim.models.plant_insect.config.protocol import replicate_parameters
-from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS, Config, config_payload
+from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS, Config
 from evo_sim.models.plant_insect.records.schema import SUCCESS_STATUSES, run_path
 from evo_sim.models.plant_insect.records.schema import report_directory as report_directory
 from evo_sim.models.plant_insect.records.storage import read_run_status, write_json
@@ -92,7 +96,7 @@ def audit(out, report_dir=None, allow_plot_source_drift=False, *, min_transition
                 source_differences.append(dict(case=case["name"], replicate=rep, files=differences))
             expected = replicate_parameters(settings["spec"]["base"], case["overrides"], rep)
             if meta["status"]["status"] != "invalid_parameter":
-                expected = config_payload(Config(**expected))
+                expected = saved_config_payload(saved_config(expected, meta), expected)
             assert meta["config"] == expected
             checked = audit_run(path)
             row = status[(status["case"] == case["name"]) & (status.replicate == rep)].iloc[0]

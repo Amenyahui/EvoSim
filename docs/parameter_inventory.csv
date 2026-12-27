@@ -317,3 +317,8 @@ calibration_evidence.fit_method,weighted nonlinear least squares using published
 calibration_evidence.ec50_mM_approximate_95_ci,"[4.2128827523548535,7.201386428005724]",mM,empirical_fit,"van Loon (1988), chapter 6, page 157, table 4, experiment 2 https://edepot.wur.nl/206170#page=157",
 calibration_evidence.slope_approximate_95_ci,"[0.8109720089317171,1.4139704953837158]",dimensionless,empirical_fit,"van Loon (1988), chapter 6, page 157, table 4, experiment 2 https://edepot.wur.nl/206170#page=157",
 parameters.chemical_processing.feeding_response.recruitment.source,,HTTPS URL,pending_calibration,,Requires paired individual intake and timed adult emergence.
+parameters.genetic_feedback.plant,implicit on,dimensionless,research_intervention,docs/parameters.md and P0-3 design,Off applies whole founder diploid replacement within a maternal source slot.
+parameters.genetic_feedback.insect,implicit on with insects,dimensionless,research_intervention,docs/parameters.md and P0-3 design,Off applies replacement before feeding within an ancestral compatibility pool. Explicit no-insect treatments use na.
+parameters.genetic_feedback.panel_source,founder_snapshot,source,research_intervention,docs/parameters.md and P0-3 design,Only the finite realized founder cohort is eligible.
+parameters.genetic_feedback.protocol_id,E1 through E6,treatment identifier,research_intervention,docs/parameters.md and P0-3 design,Must match both switches and initial insect presence.
+parameters.genetic_feedback.provenance,experiment supplied,source record,research_intervention,docs/parameters.md and P0-3 design,Nonempty provenance is required for explicit treatments.

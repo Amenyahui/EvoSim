@@ -13,6 +13,7 @@ from .events import (
     flag,
     unique_keys,
 )
+from .feedback import NO_GENETIC_TRANSMISSION, REPLACEMENT_COLUMNS, replay_replacements
 
 
 def audit_phenotype(g, kind, clip=True, *, spec, loci, catalog, effects):
@@ -56,6 +57,10 @@ def audit_children(
     birth_genotypes,
     child_rows,
     state,
+    first,
+    rng,
+    panel_digests,
+    feedback_ledger_rows,
 ):
     k = int(kind == "insect")
     ids, labels, g = (state[kind + x] for x in ("_ids", "_species", "_genotypes"))
@@ -71,6 +76,15 @@ def audit_children(
     if decoded:
         assert np.asarray(decoded).dtype.kind in "iu", "noninteger newborn genotype"
     child_g = np.asarray(decoded, int).reshape(len(rows), 2, len(loci[kind]))
+    replaced = kind in panel_digests
+    marks = [{} for _ in range(len(rows))]
+    if replaced:
+        panel_g, marks = replay_replacements(
+            kind, labels[mothers], t + 1, first, c, rng, panel_digests[kind], feedback_ledger_rows
+        )
+        np.testing.assert_array_equal(child_g, panel_g, err_msg="founder panel replacement")
+    elif panel_digests:
+        marks = [dict.fromkeys(REPLACEMENT_COLUMNS)] * len(rows)
     phenotype(child_g, kind)
     assert (catalog.birth_generation.to_numpy()[child_g] <= t + 1).all()
     if len(rows):
@@ -99,6 +113,9 @@ def audit_children(
             maternal_id=int(ids[mothers[i]]),
             paternal_id=int(ids[fathers[i]]),
         )
+        if panel_digests:
+            values.update(marks[i])
+            values["genetic_attribution_reason"] = NO_GENETIC_TRANSMISSION if replaced else None
         add("offspring", (t + 1, kind, row.offspring_id), **values)
         ancestry = {}
         mutation_counts = [0, 0]
@@ -119,10 +136,13 @@ def audit_children(
                 assert transmission.chromosome_id == locus["chromosome_id"]
                 compare(transmission.position_cM, locus["position_cM"], key)
                 assert pd.isna(transmission.crossover_count)
-                old, new = int(g[parent, source, l]), int(child_g[i, role, l])
+                old = int(g[parent, source, l])
+                new = int(transmission.child_allele_id) if replaced else int(child_g[i, role, l])
                 assert (
                     transmission.inherited_allele_id == old and transmission.child_allele_id == new
                 )
+                for column, value in marks[i].items():
+                    compare(getattr(transmission, column), value, (key, column))
                 ancestry[role, locus["locus_id"]] = (
                     source,
                     flag(transmission.switch_before_locus),
@@ -162,13 +182,14 @@ def audit_children(
                     assert switched == (previous is not None and previous != source)
                     previous = source
         expected["offspring"][t + 1, kind, row.offspring_id].update(
-            mutations_maternal=mutation_counts[0], mutations_paternal=mutation_counts[1]
+            mutations_maternal=0 if replaced else mutation_counts[0],
+            mutations_paternal=0 if replaced else mutation_counts[1],
         )
     birth_genotypes[kind], child_rows[kind] = child_g, rows
     return child_g, rows
 
 
-def read_genetics(path, meta, c, tables):
+def read_genetics(path, meta, c, tables, disabled):
     """Validate the allele catalog and bind an independently reconstructed phenotype map."""
     spec = c.genetics
     architecture = json.dumps(spec, sort_keys=True, separators=(",", ":")).encode()
@@ -190,6 +211,8 @@ def read_genetics(path, meta, c, tables):
         assert catalog.iloc[i].locus_id == row["locus_id"]
         assert pd.isna(catalog.iloc[i].parent_allele_id)
         assert catalog.iloc[i].birth_generation == 0
+        if disabled:
+            assert pd.isna(catalog.iloc[i].discarded_by_intervention)
         np.testing.assert_array_equal(effects[i], row["effect"])
     for i, row in enumerate(catalog.itertuples()):
         locus = locus_lookup[row.locus_id]
@@ -212,6 +235,10 @@ def read_genetics(path, meta, c, tables):
         assert (
             row.generation == catalog.iloc[a].birth_generation > catalog.iloc[old].birth_generation
         )
+        if disabled:
+            discarded = True if row.kind in disabled else None
+            compare(row.discarded_by_intervention, discarded, ("discarded mutation", a))
+            compare(catalog.iloc[a].discarded_by_intervention, discarded, ("discarded allele", a))
         delta = np.asarray(json.loads(row.delta), float)
         close(effects[a], effects[old] + delta, ("mutation effect", a))
         fixed = np.asarray(locus["mutation_sd"]) == 0

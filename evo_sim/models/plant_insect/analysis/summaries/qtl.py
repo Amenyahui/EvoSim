@@ -102,6 +102,9 @@ def summarize(batch: Batch, *, print_summary=True):
         )
         catalog = pd.read_csv(path / "allele_catalog.csv")
         mutations = pd.read_csv(path / "mutations.csv")
+        if "discarded_by_intervention" in catalog:
+            catalog = catalog.loc[~catalog.discarded_by_intervention.eq(True)]
+            mutations = mutations.loc[~mutations.discarded_by_intervention.eq(True)]
         input_hashes[str((path / "genetic_summary.csv").relative_to(batch.path))] = sha256(
             path / "genetic_summary.csv"
         )
@@ -170,12 +173,13 @@ def summarize(batch: Batch, *, print_summary=True):
                 limitation="not additive genetic variance, evolvability or a cross-trait speed ranking",
             ),
             allele_change=dict(
-                identity="six delta columns sum to p_next-p_parent; each is in allele-frequency units",
+                identity="with feedback on, six delta columns sum to p_next-p_parent in allele-frequency units",
                 scope="all: pooled taxon; type: maternal-origin plants or preset insect compatibility pools",
                 source_mixing="realized parental-role source shares times pre-reproduction source frequencies; not within-source selection",
                 parent_reweighting="within-source realized reproductive weighting, including demographic sampling, mating and establishment",
                 meiosis="pre-mutation gamete frequency minus weighted diploid parents; finite transmission sampling, not a crossover count",
                 mutation="post-mutation birth frequency minus pre-mutation gamete frequency",
+                panel_reset="with feedback off, actual p_birth minus p_parent; parent attribution, meiosis, and mutation deltas are NA",
                 viability="recruit frequency minus birth frequency; includes stochastic larval survival",
                 retention="retained old-plant frequency minus starting frequency",
                 weighting="first five deltas multiplied by N_recruit/N_next; retention by N_retained/N_next",

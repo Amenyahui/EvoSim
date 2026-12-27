@@ -86,7 +86,13 @@ def develop_larvae(
         insect_birth_host_species=pl[oviposition.host].copy(),
         insect_adult_cohort=np.full(len(offspring.hids), t + 1, dtype=int),
     )
-    contributions(adults.hrows, oviposition.mothers, oviposition.fathers, survived)
+    contributions(
+        adults.hrows,
+        oviposition.mothers,
+        oviposition.fathers,
+        survived,
+        genetic_feedback="insect" not in runtime.frozen_founder_panel,
+    )
     return LarvalDevelopment(
         maximum=maximum,
         capacity=capacity,

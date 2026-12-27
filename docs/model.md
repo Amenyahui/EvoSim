@@ -538,3 +538,28 @@ $$
 - Agrawal AA. 1998. *Induced responses to herbivory and increased plant performance*. Science 279, 1201–1202. [PubMed](https://pubmed.ncbi.nlm.nih.gov/9469809/)
 - Schuman MC, Baldwin IT. 2016. *The layers of plant responses to insect herbivores*. Annual Review of Entomology 61, 373–394. [DOI](https://doi.org/10.1146/annurev-ento-010715-023851)
 - Turlings TCJ, Erb M. 2018. *Tritrophic interactions mediated by herbivore-induced plant volatiles: mechanisms, ecological relevance, and application potential*. Annual Review of Entomology 63, 433–452. [DOI](https://doi.org/10.1146/annurev-ento-020117-043507)
+<a id="founder-genetic-feedback"></a>
+
+## P0-3 冻结创始库遗传反馈协议
+
+关闭反馈时，以创始快照中的本槽位个体为基础，均匀、有放回地抽取完整二倍体。植物槽位沿用母本
+来源标签，昆虫槽位是祖先交配兼容池。昆虫在幼虫摄入和存活之前替换，植物在进入新世代之前
+替换。现有繁殖及扩散流程决定出生数、ID、位置、亲缘角色和资源；替换后重新计算表型，由实际
+表型参与后续生态过程。零出生不抽样，灭绝槽位不会得到补充。每类群、槽位独立使用
+`SeedSequence([seed, 130, 9, taxon, slot])`，植物和昆虫分别为税元 0 和 1，槽位从 0 编号。
+比较处理时，随机路径可能随生态反馈而分叉，因此相同种子不能用来配对逐个繁殖事件。
+
+给定冻结库、同一槽位和正出生数，实际新生群等位基因频率的条件期望等于该槽位的冻结库
+频率。它可以高于或低于上一代的新生频率或招募频率。相邻世代通常不满足鞅条件，因为下一代
+条件期望回到创始库均值。
+出生数有限时会有抽样波动，无出生时频率记为缺失。若各槽位的出生
+比例改变，汇总频率的期望也会改变。出生与招募的差异仍包含当代选择及随机存活。单槽位的
+冻结库大小限制可抽到的遗传多样性。整行抽样保持库内同一基因型的相位和位点组合，同时会打断
+相邻个体之间的家系与空间遗传关联。因此处理的差异也可能包含这种机制的影响，不能单凭处理
+差异认定双向共同演化。
+
+`founder_genotype_panel.csv` 记录创始库，`genetic_feedback_ledger.csv` 按新生代和槽位记录库
+哈希、库大小和抽取数。`offspring.csv` 记录实际新生基因型，其 `panel_genotype_id` 指向创始库内
+所抽取的基因型。`gamete_transmissions.csv` 中标记为 `replaced_by_panel` 的行保存替换前 SLiM 传递。
+被丢弃的突变和等位基因在原始记录上标为 `discarded_by_intervention`，只供审计。遗传贡献和亲代祖源归因记为
+`NA`，理由为 `no_real_genetic_transmission`；生态子代及招募数仍有实际观测值。

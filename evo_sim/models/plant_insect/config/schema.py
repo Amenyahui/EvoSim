@@ -268,6 +268,7 @@ class Config(_ResourceConfig):
     insect_offspring_lambda: object
     plant_demography: object
     plant_competition_alpha: object
+    plant_competition: object
     demography: object
     illustrative_only: object
     parameter_provenance: object
@@ -276,6 +277,7 @@ class Config(_ResourceConfig):
     record_observations: bool
     spatial: object
     genetics: object
+    genetic_feedback: dict | None = None
     sexual_reproduction: object
     observation_reference_traits: object
 
@@ -289,6 +291,7 @@ class Config(_ResourceConfig):
             type(self.insect_pop) is not int or self.insect_pop != sum(self.insect_sizes)
         ):
             raise ValueError("insect_pop, if supplied, must equal initial sum(insect_sizes)")
+        self.validate_genetic_feedback()
         if type(self.generations) is not int or self.generations < 0 or self.record_every != 1:
             raise ValueError(
                 "nonnegative generations and record_every=1 required for full demographic audit"
@@ -322,6 +325,7 @@ class Config(_ResourceConfig):
         ps, hs = names("P", self.plant_sizes), names("H", self.insect_sizes)
         self.resolved_demography()
         self.resolved_competition()
+        self.validate_plant_competition()
         self.validate_plant_demography()
         self.validate_ecology()
         provenance = self.parameter_provenance
@@ -413,6 +417,41 @@ class Config(_ResourceConfig):
         validate(self, len(B))
         return B, w
 
+    def validate_genetic_feedback(self) -> None:
+        """Validate the declared founder-panel control and its insect presence."""
+        spec = self.genetic_feedback
+        if spec is None:
+            return
+        protocols = {
+            "E1": ("on", "on"),
+            "E2": ("on", "off"),
+            "E3": ("off", "on"),
+            "E4": ("off", "off"),
+            "E5": ("on", "na"),
+            "E6": ("off", "na"),
+        }
+        if not isinstance(spec, dict) or set(spec) != {
+            "plant",
+            "insect",
+            "panel_source",
+            "protocol_id",
+            "provenance",
+        }:
+            raise ValueError(
+                "genetic_feedback requires plant, insect, panel_source, protocol_id and provenance"
+            )
+        protocol = spec["protocol_id"]
+        if (
+            not isinstance(protocol, str)
+            or protocols.get(protocol) != (spec["plant"], spec["insect"])
+            or (spec["insect"] == "na") != (sum(self.insect_sizes) == 0)
+        ):
+            raise ValueError("genetic_feedback switches and insect presence must match E1–E6")
+        if spec["panel_source"] != "founder_snapshot":
+            raise ValueError("genetic_feedback panel_source must be founder_snapshot")
+        if not isinstance(spec["provenance"], str) or not spec["provenance"].strip():
+            raise ValueError("genetic_feedback requires nonempty study provenance")
+
     def resolved_demography(self):
         ps, hs = names("P", self.plant_sizes), names("H", self.insect_sizes)
         lp = species_map(self.plant_offspring_lambda, ps, "plant_offspring_lambda", True)
@@ -420,12 +459,55 @@ class Config(_ResourceConfig):
         return lp, li
 
     def resolved_competition(self) -> np.ndarray:
-        """Return the nonnegative local competition matrix, rows recipient/columns competitor."""
+        """Return the reference local competition matrix, rows recipient/columns competitor.
+
+        This is always the label-dependent matrix read from the competition table.
+        It is the executed matrix for mode C1 (maternal_label) and the reference
+        used to derive alpha0 for mode C0 (homogeneous).
+        """
         ps = names("P", self.plant_sizes)
         alpha = self.plant_competition_alpha
         if not isinstance(alpha, dict) or set(alpha) != set(ps):
             raise ValueError("plant_competition_alpha needs a complete species matrix")
         return np.stack([species_map(alpha[s], ps, "alpha row") for s in ps])
+
+    def validate_plant_competition(self):
+        """Validate the explicit competition-mode control block.
+
+        C1 (maternal_label) keeps the historical label-dependent matrix.
+        C0 (homogeneous) replaces every entry by a single coefficient that does not
+        depend on the maternal source label. alpha0 is either a pre-declared
+        constant or derived once from the frozen founder state; it is never chosen
+        from a simulation outcome.
+        """
+        spec = self.plant_competition
+        required = {"mode", "alpha0", "alpha0_source", "provenance"}
+        if not isinstance(spec, dict) or set(spec) != required:
+            raise ValueError(f"plant_competition requires exactly {sorted(required)}")
+        if spec["mode"] not in ("maternal_label", "homogeneous"):
+            raise ValueError("plant_competition.mode must be maternal_label or homogeneous")
+        provenance = spec["provenance"]
+        if (
+            not isinstance(provenance, dict)
+            or provenance.get("kind") != "theoretical_placeholder"
+            or not self.illustrative_only
+        ):
+            raise ValueError("competition coefficients require explicit theoretical provenance")
+        if spec["mode"] == "maternal_label":
+            if spec["alpha0"] is not None or spec["alpha0_source"] is not None:
+                raise ValueError(
+                    "maternal_label mode executes the competition table; alpha0 must stay unset"
+                )
+            return
+        if spec["alpha0_source"] not in ("fixed", "founder_exposure"):
+            raise ValueError("homogeneous alpha0_source must be fixed or founder_exposure")
+        if spec["alpha0_source"] == "fixed":
+            if type(spec["alpha0"]) not in (int, float) or not np.isfinite(spec["alpha0"]):
+                raise ValueError("homogeneous fixed alpha0 requires a finite numeric coefficient")
+            if spec["alpha0"] < 0:
+                raise ValueError("homogeneous alpha0 must be nonnegative")
+        elif spec["alpha0"] is not None:
+            raise ValueError("founder_exposure alpha0 is derived at run time; keep it unset")
 
     def validate_plant_demography(self):
         spec = self.plant_demography
@@ -502,4 +584,7 @@ class Config(_ResourceConfig):
 
 def config_payload(c):
     """Serialize the sole current model contract."""
-    return asdict(c)
+    payload = asdict(c)
+    if c.genetic_feedback is None:
+        del payload["genetic_feedback"]
+    return payload

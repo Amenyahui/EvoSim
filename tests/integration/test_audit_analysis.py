@@ -1,5 +1,7 @@
 """Independent plant resource, inheritance, and analysis checks."""
 
+import hashlib
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -14,10 +16,50 @@ from evo_sim.models.plant_insect.analysis.summaries.lifecycle import (
 from evo_sim.models.plant_insect.analysis.summaries.lineages import summarize as summarize_lineages
 from evo_sim.models.plant_insect.analysis.summaries.qtl import summarize as summarize_qtl
 from evo_sim.models.plant_insect.audit.run import audit, audit_run
-from evo_sim.models.plant_insect.batch import run
+from evo_sim.models.plant_insect.batch import run, write_json
 from evo_sim.models.plant_insect.config.schema import config_payload
 from tests.scientific.test_independent_audit import reject_rehashed_tampering
 from tests.support import config, raises
+
+
+def test_audit_accepts_pre_competition_v013_without_weakening_current_validation():
+    parameters = config_payload(config(generations=0))
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp) / "batch"
+        run(
+            dict(base=parameters, cases=[dict(name="legacy", overrides={})], replicates=1),
+            root,
+        )
+        folder = root / "data/legacy/rep01"
+        file = folder / "metadata.json"
+        meta = json.loads(file.read_text(encoding="utf-8"))
+        del meta["config"]["plant_competition"]
+        payload = json.dumps(meta["config"], sort_keys=True, separators=(",", ":")).encode()
+        config_digest = meta["config_sha256"] = hashlib.sha256(payload).hexdigest()
+        write_json(file, meta)
+        raises(lambda: audit_run(folder), TypeError)
+
+        for key in (
+            "reference_plant_competition_alpha",
+            "plant_competition_mode",
+            "plant_competition_alpha0_source",
+            "plant_competition_derivation",
+        ):
+            del meta[key]
+        write_json(file, meta)
+        assert audit_run(folder)["genetic_audit"]
+        settings_path = root / "settings.json"
+        settings = json.loads(settings_path.read_text(encoding="utf-8"))
+        del settings["spec"]["base"]["plant_competition"]
+        write_json(settings_path, settings)
+        assert audit(root)["acceptance_passed"]
+        meta["config_sha256"] = "0" * 64
+        write_json(file, meta)
+        raises(lambda: audit_run(folder), AssertionError)
+        meta["config_sha256"] = config_digest
+        meta["resolved_plant_competition_alpha"][0][0] += 1
+        write_json(file, meta)
+        raises(lambda: audit_run(folder), AssertionError)
 
 
 def test_sexual_plants_are_audited_and_summarized():

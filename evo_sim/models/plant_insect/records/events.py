@@ -7,6 +7,7 @@ import numpy as np
 
 from evo_sim.models.plant_insect.biology.agents import CommunityState
 from evo_sim.models.plant_insect.records.contributions import allele_contributions
+from evo_sim.models.plant_insect.records.schema import NO_GENETIC_TRANSMISSION
 
 if TYPE_CHECKING:
     from evo_sim.models.plant_insect.simulation.stages.adult_reproduction import AdultReproduction
@@ -22,8 +23,19 @@ def host_name(label):
     return "unknown" if label < 0 else f"P{label + 1}"
 
 
-def source_flows(parents, mothers, fathers, destinations, labels, survived, generation, sizes):
-    """Nuclear parent-role accounting, not an effective gene-flow estimator."""
+def source_flows(
+    parents,
+    mothers,
+    fathers,
+    destinations,
+    labels,
+    survived,
+    generation,
+    sizes,
+    *,
+    genetic_feedback=True,
+):
+    """Tabulate parent-role links by host, with genetic attribution where applicable."""
     rows = []
     backgrounds = range(-1, sizes[0])
     for s in range(sizes[1]):
@@ -38,17 +50,22 @@ def source_flows(parents, mothers, fathers, destinations, labels, survived, gene
                         )
                         / 2
                     )
-                    rows.append(
-                        dict(
-                            reproduction_round=generation,
-                            adult_cohort=generation + 1,
-                            insect_species=f"H{s + 1}",
-                            stage=stage,
-                            source_host_species=host_name(source),
-                            destination_host_species=host_name(destination),
-                            genetic_contribution=count,
-                        )
+                    row = dict(
+                        reproduction_round=generation,
+                        adult_cohort=generation + 1,
+                        insect_species=f"H{s + 1}",
+                        stage=stage,
+                        source_host_species=host_name(source),
+                        destination_host_species=host_name(destination),
+                        genetic_contribution=count,
                     )
+                    if not genetic_feedback:
+                        row.update(
+                            genetic_contribution=None,
+                            ecological_parent_role_contribution=count,
+                            genetic_attribution_reason=NO_GENETIC_TRANSMISSION,
+                        )
+                    rows.append(row)
     return rows
 
 
@@ -67,6 +84,7 @@ def generation_records(
 ) -> tuple[dict, dict]:
     """Format recorded stage outcomes and contributions before atomic publication."""
     c = runtime.c
+    insect_feedback = "insect" not in runtime.frozen_founder_panel
     pl, hl = current.plants.species, current.insects.species
     insects, plants = current.insects, current.plants
     new = {
@@ -86,6 +104,8 @@ def generation_records(
             "plant_proposals",
         )
     }
+    if runtime.frozen_founder_panel:
+        new["genetic_feedback_ledger"] = plant_births.feedback_ledger + offspring.feedback_ledger
     propagule_indices = (
         np.concatenate([np.arange(n) for n in plant_update.pcounts])
         if plant_update.npropagules
@@ -354,21 +374,30 @@ def generation_records(
         for p in range(-1, len(c.plant_sizes)):
             selected = (hl == h) & (insects.birth_host_species == p)
             par = [adults.hrows[i] for i in np.flatnonzero(selected)]
-            new["lagged_networks"].append(
-                dict(
-                    reproduction_round=t,
-                    adult_cohort=t + 1,
-                    insect_species=f"H{h + 1}",
-                    plant_species=host_name(p),
-                    maternal_offspring=sum(r["offspring_count_as_mother"] for r in par),
-                    paternal_offspring=sum(r["offspring_count_sired"] for r in par),
-                    genetic_contribution=sum(r["realized_genetic_contribution"] for r in par),
-                    recruitment_contribution=sum(
-                        r["realized_recruitment_contribution"] for r in par
-                    ),
-                    edge_semantics="parent_birth_host_lagged_contribution",
-                )
+            row = dict(
+                reproduction_round=t,
+                adult_cohort=t + 1,
+                insect_species=f"H{h + 1}",
+                plant_species=host_name(p),
+                maternal_offspring=sum(r["offspring_count_as_mother"] for r in par),
+                paternal_offspring=sum(r["offspring_count_sired"] for r in par),
+                genetic_contribution=sum(r["realized_genetic_contribution"] for r in par)
+                if insect_feedback
+                else None,
+                recruitment_contribution=sum(r["realized_recruitment_contribution"] for r in par)
+                if insect_feedback
+                else None,
+                edge_semantics="parent_birth_host_lagged_contribution",
             )
+            if not insect_feedback:
+                row.update(
+                    ecological_recruitment_contribution=sum(
+                        r["recruited_count_as_mother"] + r["recruited_count_sired"] for r in par
+                    )
+                    / 2,
+                    genetic_attribution_reason=NO_GENETIC_TRANSMISSION,
+                )
+            new["lagged_networks"].append(row)
     new["host_flows"] = source_flows(
         insects.birth_host_species,
         oviposition.mothers,
@@ -378,6 +407,7 @@ def generation_records(
         larvae.survived,
         t,
         (len(c.plant_sizes), len(c.insect_sizes)),
+        genetic_feedback=insect_feedback,
     )
     for stage, after, parent_groups in (
         ("birth", recruitment.birth_state, [plant_update.prows, adults.hrows]),
@@ -401,6 +431,7 @@ def generation_records(
             t,
             (len(c.plant_sizes), len(c.insect_sizes)),
             plant_births.precords,
+            feedback_off=runtime.frozen_founder_panel,
         )
         new["allele_contributions"].extend(dict(row, stage=stage) for row in rows)
     return new, extinct

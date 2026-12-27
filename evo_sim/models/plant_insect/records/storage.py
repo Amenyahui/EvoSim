@@ -13,7 +13,9 @@ import pandas as pd
 from evo_sim.core.io import atomic_csv, atomic_text
 
 from ..config.input_loader import INPUT_TABLES
-from .schema import COLUMNS
+from .schema import result_columns
+
+FINAL_TABLES = ("genetic_loci", "allele_catalog", "mutations", "founder_genotype_panel")
 
 
 def safe_json(value):
@@ -59,7 +61,7 @@ def save_result(result, out):
     out.mkdir(parents=True, exist_ok=False)
     write_input_snapshots(result, out)
     write_json(out / "status.json", result["metadata"]["status"])
-    for name, columns in COLUMNS.items():
+    for name, columns in result_columns(result).items():
         if name == "diagnostics" and name not in result:
             continue
         table = pd.DataFrame(result.get(name, []))
@@ -119,12 +121,8 @@ class GenerationSink:
     def __call__(self, result, genetic):
         chunk = self.pending / f"{len(self.chunks):06d}"
         chunk.mkdir()
-        for name, columns in COLUMNS.items():
-            if (
-                name in ("genetic_loci", "allele_catalog", "mutations")
-                or name == "diagnostics"
-                and name not in result
-            ):
+        for name, columns in result_columns(result).items():
+            if name in FINAL_TABLES or name == "diagnostics" and name not in result:
                 continue
             if name == "gamete_transmissions":
                 rows = genetic.transmissions
@@ -139,8 +137,8 @@ class GenerationSink:
             np.savez_compressed(chunk / f"g{int(state['generation']):06d}.npz", **state)
         atomic_text(chunk / "committed", "ok")
         self.chunks.append(chunk)
-        for name in COLUMNS:
-            if name in result and name not in ("genetic_loci", "allele_catalog", "mutations"):
+        for name in result_columns(result):
+            if name in result and name not in FINAL_TABLES:
                 result[name].clear()
         result["snapshots"].clear()
         genetic.transmissions.clear()
@@ -149,11 +147,11 @@ class GenerationSink:
         assembled = self.pending / "assembled"
         assembled.mkdir()
         (assembled / "snapshots").mkdir()
-        for name, columns in COLUMNS.items():
+        for name, columns in result_columns(result).items():
             if name == "diagnostics" and name not in result:
                 continue
             target = assembled / f"{name}.csv"
-            if name in ("genetic_loci", "allele_catalog", "mutations"):
+            if name in FINAL_TABLES:
                 atomic_csv(
                     pd.DataFrame(result.get(name, [])).reindex(columns=columns.split()), target
                 )

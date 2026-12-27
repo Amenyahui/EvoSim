@@ -17,6 +17,10 @@ from .lifecycle_checks.events import (
     read_records,
     unique_keys,
 )
+from .lifecycle_checks.feedback import (
+    NO_GENETIC_TRANSMISSION,
+    read_feedback,
+)
 from .lifecycle_checks.feeding import (
     chemical_outcomes,
     contact_probability,
@@ -26,7 +30,12 @@ from .lifecycle_checks.feeding import (
 )
 from .lifecycle_checks.genetics import audit_children, read_genetics
 from .lifecycle_checks.population import audit_parents, audit_snapshot_summaries, check_population
-from .lifecycle_checks.resources import local_density, resource_shares, vector
+from .lifecycle_checks.resources import (
+    local_density,
+    resolved_alpha,
+    resource_shares,
+    vector,
+)
 
 
 def audit_run_lifecycle(path, meta):
@@ -34,10 +43,16 @@ def audit_run_lifecycle(path, meta):
     if meta.get("plant_recovery_rule") != "capacity_scaled_damage_v1":
         raise ValueError("Use frozen source to audit records from a superseded plant recovery rule")
     c, names, tables, states, status = read_records(path, meta)
+    disabled, panel_digests, feedback_ledger = read_feedback(
+        path, meta, c, tables, states[0] if states else None
+    )
+    feedback_ledger_rows = {}
     if not states:
         assert status == "computational_limit"
         assert all(tables[name].empty for name in names if name != "allele_catalog")
         assert meta.get("stored_genotype_values", 0) == 0
+        if feedback_ledger is not None:
+            assert feedback_ledger.empty
         return dict(
             status=status,
             states=0,
@@ -52,10 +67,27 @@ def audit_run_lifecycle(path, meta):
             offspring_rows=0,
         )
     spec, loci, catalog, mutations, mutation_lookup, phenotype = read_genetics(
-        path, meta, c, tables
+        path, meta, c, tables, disabled
     )
-    rng, spatial_rng, shape, first = check_population(
-        path, c, states, loci, catalog, phenotype, spec
+    rng, spatial_rng, shape, first = check_population(path, c, states, loci, catalog, phenotype)
+    # Independently rebuild the executed competition matrix for the declared mode.
+    alpha, alpha_derivation = resolved_alpha(c, first["plant_cells"], first["plant_species"])
+    if c.plant_competition["mode"] == "homogeneous":
+        recorded = meta.get("plant_competition_derivation")
+        assert recorded is not None, "homogeneous run must record its alpha0 derivation"
+        assert recorded["alpha0_source"] == alpha_derivation["alpha0_source"]
+        close(recorded["alpha0"], alpha_derivation["alpha0"], "independently derived alpha0")
+        if alpha_derivation["alpha0_source"] == "founder_exposure":
+            close(
+                recorded["total_reference_exposure"],
+                alpha_derivation["total_reference_exposure"],
+                "founder total reference exposure",
+            )
+            assert recorded["total_neighbor_count"] == alpha_derivation["total_neighbor_count"], (
+                "founder total neighbor count"
+            )
+    np.testing.assert_allclose(
+        np.asarray(meta["resolved_plant_competition_alpha"], float), alpha, rtol=1e-12, atol=0
     )
     tx = tables["gamete_transmissions"]
     retained_values = len(tx) + sum(
@@ -265,6 +297,10 @@ def audit_run_lifecycle(path, meta):
             birth_genotypes=birth_genotypes,
             child_rows=child_rows,
             state=state,
+            first=first,
+            rng=rng,
+            panel_digests=panel_digests,
+            feedback_ledger_rows=feedback_ledger_rows,
         )
 
         hg, hchildren = children("insect", mothers, fathers)
@@ -404,7 +440,7 @@ def audit_run_lifecycle(path, meta):
             "tolerance_recovery_rate"
         ] * chemical[:, 2] * (X / K)
         replenished = K - (K - post) * np.exp(-recovery_rate)
-        phi = local_density(state, c)
+        phi = local_density(state, c, alpha)
         pcounts, ppools, psurvived = parents("plant", Sp, fp * replenished / K, phi)
         proposal_mothers = np.repeat(np.arange(len(pids)), pcounts)
         proposal_indices = (
@@ -475,6 +511,12 @@ def audit_run_lifecycle(path, meta):
             ("plant", pm, pf, np.ones(len(pm), bool), psurvived),
         ):
             k = int(kind == "insect")
+            replaced = kind in disabled
+            attribution = (
+                dict(genetic_attribution_reason=NO_GENETIC_TRANSMISSION if replaced else None)
+                if disabled
+                else {}
+            )
             ids, labels = state[kind + "_ids"], state[kind + "_species"]
             bm = np.bincount(mm, minlength=len(ids))
             bf = np.bincount(ff, minlength=len(ids))
@@ -490,8 +532,9 @@ def audit_run_lifecycle(path, meta):
                     offspring_count_sired=int(bf[i]),
                     recruited_count_as_mother=int(rm[i]),
                     recruited_count_sired=int(rf[i]),
-                    realized_genetic_contribution=weights[i],
-                    realized_recruitment_contribution=recruited[i],
+                    realized_genetic_contribution=None if replaced else weights[i],
+                    realized_recruitment_contribution=None if replaced else recruited[i],
+                    **attribution,
                 )
             nxt = states[t + 1]
             rows = child_rows[kind]
@@ -582,7 +625,7 @@ def audit_run_lifecycle(path, meta):
                     before = state[kind + "_genotypes"][selected]
                     after = birth_genotypes[kind][child_selected & chosen]
                     count = len(after)
-                    if not k:
+                    if not k and not replaced:
                         children_for_label = child_selected & chosen
                         ww = (
                             np.bincount(mm[children_for_label], minlength=len(ids))
@@ -590,12 +633,14 @@ def audit_run_lifecycle(path, meta):
                         ) / 2
                     for l, locus in enumerate(loci[kind]):
                         alleles = np.union1d(before[:, :, l], after[:, :, l])
-                        if not k:
+                        if not k and not replaced:
                             alleles = np.union1d(alleles, state[kind + "_genotypes"][ww > 0, :, l])
                         for allele in alleles:
                             z = (before[:, :, l] == allele).sum(axis=1) / 2
                             p0 = float(z.mean()) if n else np.nan
-                            if k:
+                            if replaced:
+                                pw = np.nan
+                            elif k:
                                 pw = float(ww[selected] @ z / count) if count else np.nan
                             else:
                                 all_z = (state[kind + "_genotypes"][:, :, l] == allele).sum(
@@ -614,9 +659,18 @@ def audit_run_lifecycle(path, meta):
                                 p_offspring=p1,
                                 delta_parent_contribution=pw - p0,
                                 delta_transmission=p1 - pw,
+                                **attribution,
                             )
         for s in range(len(c.insect_sizes)):
             species = f"H{s + 1}"
+            insect_replaced = "insect" in disabled
+            attribution = (
+                dict(
+                    genetic_attribution_reason=NO_GENETIC_TRANSMISSION if insect_replaced else None
+                )
+                if disabled
+                else {}
+            )
             bm, bf, weights, rm, rf, rw = current_rows["insect"]
             total_resource = x[child_hl == s].sum()
             for p in range(len(c.plant_sizes)):
@@ -637,14 +691,25 @@ def audit_run_lifecycle(path, meta):
                 )
             for p in range(-1, len(c.plant_sizes)):
                 selected = (hl == s) & (state["insect_birth_host_species"] == p)
+                recruitment = rw[selected].sum()
                 add(
                     "lagged_networks",
                     (t, species, host_name(p)),
                     adult_cohort=t + 1,
                     maternal_offspring=int(bm[selected].sum()),
                     paternal_offspring=int(bf[selected].sum()),
-                    genetic_contribution=weights[selected].sum(),
-                    recruitment_contribution=rw[selected].sum(),
+                    genetic_contribution=None if insect_replaced else weights[selected].sum(),
+                    recruitment_contribution=None if insect_replaced else recruitment,
+                    **attribution,
+                    **(
+                        dict(
+                            ecological_recruitment_contribution=recruitment
+                            if insect_replaced
+                            else None
+                        )
+                        if disabled
+                        else {}
+                    ),
                 )
                 for destination in range(-1, len(c.plant_sizes)):
                     for stage, chosen in (
@@ -664,9 +729,26 @@ def audit_run_lifecycle(path, meta):
                             "host_flows",
                             (t, species, stage, host_name(p), host_name(destination)),
                             adult_cohort=t + 1,
-                            genetic_contribution=amount,
+                            genetic_contribution=None if insect_replaced else amount,
+                            **attribution,
+                            **(
+                                dict(
+                                    ecological_parent_role_contribution=amount
+                                    if insect_replaced
+                                    else None
+                                )
+                                if disabled
+                                else {}
+                            ),
                         )
-    audit_snapshot_summaries(path, c, states, catalog, phenotype)
+    if feedback_ledger is not None:
+        check_rows(
+            feedback_ledger,
+            ("intervention_generation", "kind", "panel_species"),
+            feedback_ledger_rows,
+            "genetic feedback ledger",
+        )
+    audit_snapshot_summaries(path, c, states, catalog, phenotype, disabled)
     assert seen_tx == set(tx_lookup), ("orphan/missing transmission", set(tx_lookup) ^ seen_tx)
     assert seen_mutations == set(mutation_lookup), "orphan/missing mutation"
     assert seen_calls == set(calls), "orphan/missing SLiM call"
@@ -695,5 +777,16 @@ def audit_run_lifecycle(path, meta):
         allele_contribution_rows=len(tables["allele_contributions"]),
         alleles_checked=len(catalog),
         mutations_checked=len(mutations),
+        **(
+            dict(
+                genetic_feedback_audit=True,
+                genetic_feedback_protocol_id=c.genetic_feedback["protocol_id"],
+                panel_replacements=sum(
+                    row["replaced_count"] for row in feedback_ledger_rows.values()
+                ),
+            )
+            if c.genetic_feedback is not None
+            else {}
+        ),
         stored_genotype_values=retained_values,
     )

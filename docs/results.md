@@ -95,6 +95,16 @@ A–E绘图入口仍针对P1/P2及mutation_off/qtl_mutating对照；B图改用�
 加入接触坐标，不能把第三植物轴Z画成VOC。F–H谱系分析与--sensitivity入口保留。
 新protocol不支持直接读取0.1.11/0.1.12历史输出。
 
+## 竞争、种群阶段和遗传反馈
+
+`metadata.json` 同时记录输入竞争矩阵、实际矩阵、同质系数来源及创始暴露计算。
+昆虫阶段分解由 `evo_sim.models.plant_insect.analysis.experiments.demographic_decomposition`
+读取已提交账本，报告雌虫比例、交配、潜在卵、接受卵及幼虫招募。分母为零时输出缺失值和原因。
+
+冻结创始库处理的 `founder_genotype_panel.csv` 和 `genetic_feedback_ledger.csv` 记录库及替换。
+替换前的 SLiM 传递记录保留用于审计。遗传贡献字段以缺失值和原因标识无实际遗传传递的情形，
+并保留生态亲缘角色及招募计数。字段含义见[冻结创始库协议](model.md#founder-genetic-feedback)。
+
 ## 非重叠世代实现验证（2026-12-04）
 
 本次是用户授权的生活史与密度制约修改，机制边界见[设计](model.md#nonoverlapping-generations)。

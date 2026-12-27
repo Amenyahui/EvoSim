@@ -19,6 +19,7 @@ from evo_sim.models.plant_insect.audit.run import audit, audit_run
 from evo_sim.models.plant_insect.batch import save_result
 from evo_sim.models.plant_insect.biology.genetics.qtl import GeneticState
 from evo_sim.models.plant_insect.config.loader import CONFIG_PATH, read_config
+from evo_sim.models.plant_insect.config.schema import config_payload
 from evo_sim.models.plant_insect.main import main
 from tests.support import config, raises
 
@@ -35,19 +36,23 @@ def test_yaml_is_complete_and_missing_parameters_fail():
         values = dict(
             loaded["parameters"], generations=loaded["simulation_metadata"]["num_steps_per_episode"]
         )
-        assert set(values) == {field.name for field in fields(Config)} - (
-            {"study_site", "functional_modules"}
-            if values["model_version"] != "0.1.13"
-            else {"study_site"}
-        ), name
+        optional = {"study_site", "genetic_feedback"}
+        if values["model_version"] != "0.1.13":
+            optional.add("functional_modules")
+        assert set(values) == {field.name for field in fields(Config)} - optional, name
         for case in loaded["batch"]["cases"]:
             Config(**merge_config(values, case["overrides"])).validate()
     assert all(
         field.default is MISSING and field.default_factory is MISSING
         for field in fields(Config)
-        if field.name not in {"eta_shared", "functional_modules", "study_site"}
+        if field.name not in {"eta_shared", "functional_modules", "study_site", "genetic_feedback"}
     )
     values = dict(get_runner().config["parameters"], generations=1)
+    historical = Config(**values)
+    historical.validate()
+    assert historical.genetic_feedback is None
+    assert config_payload(historical) == ({"study_site": None} | values)
+    raises(Config(**values, genetic_feedback={"protocol_id": "E4"}).validate)
     provenance = get_runner().config["parameters"]["parameter_provenance"]
     provenance["plant_offspring_lambda"]["P1"]["kind"] = "measured"
     assert provenance["plant_offspring_lambda"]["P2"]["kind"] == "theoretical_placeholder"
