@@ -1,0 +1,25 @@
+seed,case,state,generation,attempt,path,reason
+20261102,E1,completed,100,1,runs/seed-20261102/E1/attempt-01,adult/plant snapshot; no larval window executed
+20261102,E2,completed,100,1,runs/seed-20261102/E2/attempt-01,adult/plant snapshot; no larval window executed
+20261102,E3,completed,100,1,runs/seed-20261102/E3/attempt-01,adult/plant snapshot; no larval window executed
+20261102,E4,completed,100,1,runs/seed-20261102/E4/attempt-01,adult/plant snapshot; no larval window executed
+20261102,E5,completed,100,1,runs/seed-20261102/E5/attempt-01,adult/plant snapshot; no larval window executed
+20261102,E6,completed,100,1,runs/seed-20261102/E6/attempt-01,adult/plant snapshot; no larval window executed
+20261103,E1,completed,100,1,runs/seed-20261103/E1/attempt-01,adult/plant snapshot; no larval window executed
+20261103,E2,completed,100,1,runs/seed-20261103/E2/attempt-01,adult/plant snapshot; no larval window executed
+20261103,E3,completed,100,1,runs/seed-20261103/E3/attempt-01,adult/plant snapshot; no larval window executed
+20261103,E4,completed,100,1,runs/seed-20261103/E4/attempt-01,adult/plant snapshot; no larval window executed
+20261103,E5,completed,100,1,runs/seed-20261103/E5/attempt-01,adult/plant snapshot; no larval window executed
+20261103,E6,completed,100,1,runs/seed-20261103/E6/attempt-01,adult/plant snapshot; no larval window executed
+20261104,E1,completed,100,1,runs/seed-20261104/E1/attempt-01,adult/plant snapshot; no larval window executed
+20261104,E2,completed,100,1,runs/seed-20261104/E2/attempt-01,adult/plant snapshot; no larval window executed
+20261104,E3,completed,100,1,runs/seed-20261104/E3/attempt-01,adult/plant snapshot; no larval window executed
+20261104,E4,all_species_extinct,50,1,runs/seed-20261104/E4/attempt-01,adult/plant snapshot; no larval window executed
+20261104,E5,completed,100,1,runs/seed-20261104/E5/attempt-01,adult/plant snapshot; no larval window executed
+20261104,E6,completed,100,1,runs/seed-20261104/E6/attempt-01,adult/plant snapshot; no larval window executed
+20261105,E1,completed,100,1,runs/seed-20261105/E1/attempt-01,adult/plant snapshot; no larval window executed
+20261105,E2,completed,100,1,runs/seed-20261105/E2/attempt-01,adult/plant snapshot; no larval window executed
+20261105,E3,all_species_extinct,94,1,runs/seed-20261105/E3/attempt-01,adult/plant snapshot; no larval window executed
+20261105,E4,completed,100,1,runs/seed-20261105/E4/attempt-01,adult/plant snapshot; no larval window executed
+20261105,E5,completed,100,1,runs/seed-20261105/E5/attempt-01,adult/plant snapshot; no larval window executed
+20261105,E6,completed,100,1,runs/seed-20261105/E6/attempt-01,adult/plant snapshot; no larval window executed
