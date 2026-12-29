@@ -1,0 +1,12 @@
+{
+  "generations": 100,
+  "seeds": [20261102, 20261103, 20261104, 20261105],
+  "cases": ["E1", "E2", "E3", "E4", "E5", "E6"],
+  "checkpoints": [0, 5, 19, 30, 60, 100],
+  "max_individuals_safety": 8000,
+  "max_workers": 2,
+  "max_campaign_gib": 300,
+  "min_free_disk_gib": 80,
+  "max_worker_seconds": 2700,
+  "max_total_worker_seconds": 28800
+}

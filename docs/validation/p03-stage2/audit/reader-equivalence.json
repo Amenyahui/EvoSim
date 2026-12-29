@@ -1,0 +1,99 @@
+{
+  "stage1_matches": 24,
+  "original_rejected": {
+    "byte_hash": "AssertionError",
+    "late_genetic_contribution": "AssertionError",
+    "late_transmitted_allele": "AssertionError",
+    "late_oviposition": "AssertionError",
+    "panel_hash": "AssertionError",
+    "replacement_marker": "AssertionError"
+  },
+  "bounded_rejected": {
+    "byte_hash": "AssertionError",
+    "late_genetic_contribution": "AssertionError",
+    "late_transmitted_allele": "AssertionError",
+    "late_oviposition": "AssertionError",
+    "panel_hash": "AssertionError",
+    "replacement_marker": "AssertionError"
+  },
+  "boundaries": {
+    "no_states": {
+      "status": "computational_limit",
+      "states": 0,
+      "transitions": 0,
+      "max_overrun": 0.0,
+      "max_balance_error": 0.0,
+      "genetic_audit": true,
+      "contribution_audit": true,
+      "contribution_transitions": 0,
+      "alleles_checked": 168,
+      "mutations_checked": 0,
+      "offspring_rows": 0,
+      "execution_success": false
+    },
+    "biological_terminal": {
+      "status": "all_species_extinct",
+      "states": 2,
+      "transitions": 1,
+      "event_rows": 0,
+      "plant_rows": 1,
+      "offspring_rows": 0,
+      "max_overrun": 0.0,
+      "max_balance_error": 0.0,
+      "genetic_audit": true,
+      "contribution_audit": true,
+      "contribution_transitions": 1,
+      "allele_contribution_rows": 26,
+      "alleles_checked": 168,
+      "mutations_checked": 0,
+      "genetic_feedback_audit": true,
+      "genetic_feedback_protocol_id": "E6",
+      "panel_replacements": 0,
+      "stored_genotype_values": 20,
+      "execution_success": true
+    }
+  },
+  "reader_code_sha256": {
+    "events": "22f0e9331b7b71af4770ba2b4856553e7ad6e216b249ddba1db80cc13dc5cf6e",
+    "run": "33d3fa0eaa5042a2c0163777d75f2527841a5452e7e388888c80de74c8196d45",
+    "lifecycle": "4592ce27ed099d495e7baf2a5bb4a4fe4fe13d682810bf77688b44271020c009"
+  },
+  "elapsed_seconds": 723.5433380000177,
+  "historical_truncation": {
+    "sample": "v0.1.13 pre-competition-control C1 insects",
+    "matched": true,
+    "result": {
+      "status": "computational_limit",
+      "states": 16,
+      "transitions": 15,
+      "event_rows": 23220,
+      "plant_rows": 8302,
+      "offspring_rows": 31683,
+      "max_overrun": 0.0,
+      "max_balance_error": 0.0,
+      "genetic_audit": true,
+      "contribution_audit": true,
+      "contribution_transitions": 15,
+      "allele_contribution_rows": 39142,
+      "alleles_checked": 168,
+      "mutations_checked": 0,
+      "stored_genotype_values": 2039160,
+      "execution_success": false
+    },
+    "canonical_seconds": 145.698,
+    "bounded_seconds": 156.598,
+    "canonical_peak_rss_mib": 1546.332,
+    "bounded_peak_rss_mib": 396.887
+  },
+  "public_layout_smoke": {
+    "case": "E4",
+    "seed": 20261104,
+    "status": "all_species_extinct",
+    "committed_transitions": 50,
+    "audit_status": "passed",
+    "prefix_status": "passed",
+    "common_transitions": 5,
+    "common_states": 6,
+    "matched_original_report": true
+  }
+}

@@ -24,6 +24,7 @@ from evo_sim.models.plant_insect.biology.insects import feeding
 from evo_sim.models.plant_insect.config.schema import Config, config_payload, resource_values
 from evo_sim.models.plant_insect.records.contributions import mark_uncommitted
 
+from .genetic_feedback import FounderPanel
 from .random import streams
 
 
@@ -74,8 +75,13 @@ def initialize_community(config, initial=None):
     runtime.observe = runtime.c.record_observations
     runtime.reproduction_checkpoint = None
     runtime.lp, runtime.li = runtime.c.resolved_demography()
-    runtime.alpha = runtime.c.resolved_competition()
+    runtime.alpha_reference = runtime.c.resolved_competition()
+    runtime.alpha = runtime.alpha_reference
+    runtime.competition_derivation = None
     runtime.rng = streams(runtime.c)
+    runtime.frozen_founder_panel = {}
+    feedback = runtime.c.genetic_feedback or {}
+    disabled = [kind for kind in genetics.KINDS if feedback.get(kind) == "off"]
     runtime.result = dict(
         events=[],
         plants=[],
@@ -98,6 +104,8 @@ def initialize_community(config, initial=None):
         runtime.result["diagnostics"] = []
     runtime.result["genetic_summary"] = []
     runtime.result["haplotype_summary"] = []
+    if disabled:
+        runtime.result.update(founder_genotype_panel=[], genetic_feedback_ledger=[])
     runtime.stored_genotype_values = 0
     runtime.founder_feeding_diagnostics = {"status": "initialization_incomplete"}
     runtime.status = dict(status="completed", generation=0, message="")
@@ -123,6 +131,13 @@ def initialize_community(config, initial=None):
             raise ComputationalLimit("initial genotype allocation exceeds safety limit")
         gp = runtime.genetic.founders(runtime.c.plant_sizes, "plant")
         gh = runtime.genetic.founders(runtime.c.insect_sizes, "insect")
+        pl = np.repeat(np.arange(len(runtime.c.plant_sizes)), runtime.c.plant_sizes)
+        hl = np.repeat(np.arange(len(runtime.c.insect_sizes)), runtime.c.insect_sizes)
+        for kind, labels, genotypes in (("plant", pl, gp), ("insect", hl, gh)):
+            if kind in disabled:
+                panel = FounderPanel.capture(labels, genotypes)
+                runtime.frozen_founder_panel[kind] = panel
+                runtime.result["founder_genotype_panel"].extend(panel.records(kind))
         pvalues, _ = runtime.genetic.phenotype(gp, "plant")
         hvalues, _ = runtime.genetic.phenotype(gh, "insect")
         initial = (
@@ -132,8 +147,6 @@ def initialize_community(config, initial=None):
             pvalues.get("plant_voc_independent_trait"),
         )
         D, I, A, plant_voc_independent_trait = initial
-        pl = np.repeat(np.arange(len(runtime.c.plant_sizes)), runtime.c.plant_sizes)
-        hl = np.repeat(np.arange(len(runtime.c.insect_sizes)), runtime.c.insect_sizes)
         sex = np.empty(len(hl), dtype=np.int8)
         for species, rng in enumerate(runtime.rng[6][1]):
             mask = hl == species
@@ -174,6 +187,30 @@ def initialize_community(config, initial=None):
                 np.random.default_rng(np.random.SeedSequence([runtime.c.seed, 150, 1, k]))
                 for k in range(2)
             ]
+            # C0 replaces the label-dependent matrix by one label-independent
+            # coefficient, fixed once from the frozen founder state. It draws no
+            # random numbers, so enabling it does not perturb any random stream.
+            spec = runtime.c.plant_competition
+            if spec["mode"] == "homogeneous":
+                if spec["alpha0_source"] == "fixed":
+                    alpha0 = float(spec["alpha0"])
+                    derivation = dict(
+                        alpha0_source="fixed",
+                        total_reference_exposure=None,
+                        total_neighbor_count=None,
+                        focal_inclusive=True,
+                        weighting="predeclared_constant",
+                    )
+                else:
+                    alpha0, derivation = spatial.founder_weighted_alpha0(
+                        community.plants.cells,
+                        community.plants.species,
+                        runtime.alpha_reference,
+                        runtime.c,
+                    )
+                    derivation = dict(derivation, alpha0_source="founder_exposure")
+                runtime.alpha = np.full_like(runtime.alpha_reference, alpha0)
+                runtime.competition_derivation = dict(derivation, alpha0=alpha0)
         community.validate()
         runtime.founder_feeding_diagnostics = feeding.founder_feeding_diagnostics(
             community.plants.defense,
@@ -223,6 +260,10 @@ def finalize(state):
         resolved_weights=runtime.w.tolist(),
         resolved_plant_lambda=runtime.lp.tolist(),
         resolved_plant_competition_alpha=runtime.alpha.tolist(),
+        reference_plant_competition_alpha=runtime.alpha_reference.tolist(),
+        plant_competition_mode=runtime.c.plant_competition["mode"],
+        plant_competition_alpha0_source=runtime.c.plant_competition["alpha0_source"],
+        plant_competition_derivation=runtime.competition_derivation,
         resolved_insect_lambda=runtime.li.tolist(),
         source_hash=source_hashes(),
         python=platform.python_version(),
@@ -290,4 +331,37 @@ def finalize(state):
         crossover_semantics="switch_before_locus records marker ancestry changes; crossover_count is missing because compressed intervals do not retain full crossover counts",
         spatial_semantics="periodic Chebyshev distance; adult mating at current coordinates; eggs searched from mother coordinates; recruited insects disperse from birth host once; plants disperse from mother",
     )
+    if runtime.c.genetic_feedback is not None:
+        runtime.result["metadata"]["genetic_feedback_protocol_id"] = runtime.c.genetic_feedback[
+            "protocol_id"
+        ]
+    if "genetic_feedback_ledger" in runtime.result:
+        runtime.result["metadata"].update(
+            genetic_feedback_panel_sha256={
+                kind: panel.sha256 for kind, panel in runtime.frozen_founder_panel.items()
+            },
+            genetic_feedback_semantics=(
+                "uniform draws with replacement of whole founder diploids within species slot; "
+                "insects before larval feeding, plants before next cohort entry"
+            ),
+            rng=runtime.result["metadata"]["rng"].replace(
+                "phase 9 is reserved and not consumed", "phase 9 founder-panel draws"
+            ),
+            contribution_semantics=(
+                "offspring_* and recruited_* count ecological births and recruits; "
+                "realized genetic and recruitment contributions are NA for feedback-off taxa"
+            ),
+            allele_contribution_semantics=(
+                "for feedback-off taxa, p_parent and p_offspring describe observed genotypes; "
+                "parent weighting and its two deltas are NA"
+            ),
+            host_background_semantics=(
+                "birth host species; founders unknown; directed parental source to child destination "
+                "at half each nuclear role when feedback is on, ecological role when it is off"
+            ),
+            genetic_summary_mutation_semantics=(
+                "snapshot summaries describe recruited adults/plants; mutation_count counts all "
+                "births in the cohort except mutations discarded by the founder-panel intervention"
+            ),
+        )
     return runtime.result

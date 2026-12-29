@@ -11,11 +11,15 @@ from evo_sim.models.plant_insect.config.loader import read_config
 
 def main():
     parser = argparse.ArgumentParser(description="Zero-generation resource and density diagnosis")
-    parser.add_argument("--scenario", default="initial_conditions")
+    parser.add_argument("--scenario")
+    parser.add_argument("-c", "--config", type=Path, help="External experiment YAML file")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     try:
-        config = read_config(args.scenario)
+        scenario = (
+            "initial_conditions" if args.scenario is None and args.config is None else args.scenario
+        )
+        config = read_config(scenario, config_path=args.config)
     except ValueError as error:
         parser.error(str(error))
     generations = config["simulation_metadata"]["num_steps_per_episode"]

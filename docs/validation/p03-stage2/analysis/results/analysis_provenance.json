@@ -1,0 +1,18 @@
+{
+  "horizon": 100,
+  "seeds": [
+    20261102,
+    20261103,
+    20261104,
+    20261105
+  ],
+  "inputs_sha256": {
+    "analyze.py": "29137aaf1f41e7b5d0635f6c018fc1c3e006ebbcc8de3880725ee314765e8e59",
+    "analysis_plan.md": "fdeccfd302787237be233c8426638ff493bb5c6edd98590fd7203be2d0130967",
+    "run_manifest.csv": "7b4f24b0fa070070193ff76d234b9d15c6fa4b9d470346c1c44f53b2ddf79546",
+    "run-audits.csv": "008cbccd1676ec841ce96ef55c7240acdc11840a6e2ba9f406d6e0b2a425eaca"
+  },
+  "numpy": "2.3.3",
+  "pandas": "2.3.3",
+  "manifest_digest_scope": "Original analysis inputs before public path redaction."
+}

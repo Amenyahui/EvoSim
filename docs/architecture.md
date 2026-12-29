@@ -7,14 +7,14 @@
 包结构不变：biology/spatial计局部密度，simulation/stages在当代恢复后繁殖、
 以全部子代替换亲本，records记录密度及阶段贡献，audit用坐标距离独立重算邻域。
 不再使用空位抽签或老株资源跨代保留，旧输出由冻结源码读取。
-科学边界及归档说明见[非重叠世代设计](nonoverlapping_generations.md)。
+科学边界及归档说明见[非重叠世代设计](model.md#nonoverlapping-generations)。
 
 2026-11-09：当前任务为 **Scientific Modification**，以main提交fd9ba73为基线，
 科学版本升级为0.1.12。五维植物、十维昆虫继续使用既有QTL/SLiM与分层包。
 行为、取食、资源方程分别属于biology/insects和biology/plants；simulation和records接收结果，
 audit/lifecycle_checks独立重建，analysis使用新版本语义。植物阶段内部改为
 实际食害存活→Z恢复→按恢复资源繁殖，保持原子提交及阶段顺序。
-冻结源码和输入清单见[科学设计](ecology_v0.1.12_design.md)。
+冻结源码和输入清单见[科学设计](model.md#ecology-v0112-design)。
 
 下文记录2026-11-06已完成的 **Refactoring**。当时基线为 v0.1.11，提交
 `20d2496f6e85efe37c02cbf495ea50613f0ec0f8`。2026-11-06 检查时远端
@@ -25,8 +25,12 @@ audit/lifecycle_checks独立重建，analysis使用新版本语义。植物阶�
 
 ## 当前架构
 
-长程批次通过 `batch.GenerationSink` 使用已提交的逐代记录块，作为运行时的可选记录接收器；
-保留原有 `simulate` 内存接口与生命周期。记录接收器在步进完成后写盘，不参与随机抽样或生态方程。
+模型入口沿用 AgentTorch 的组织方式。`main.py` 解析命令行并加载场景，`simulator.py` 显式注册
+初始化器和世代转移并组装 Runner，`config/protocol.py` 校验配置声明的转移。`batch.py` 负责案例、
+重复和运行状态，由 `records/schema.py` 定义账本列、成功状态及目录规则。
+
+`records/storage.py` 持久化完整结果，或通过 `GenerationSink` 接收已提交的逐代记录并发布账本。
+记录接收器在步进完成后写盘。`batch` 保留旧命令及写入接口的转发，仍可通过 `simulate` 返回内存结果。
 
 2026-11-06，用户已批准本文计划；源码迁移与测试组织已完成，测试已归入四个用途目录。
 `helpers/` 和 `substeps/` 下的实现已迁出；`core/helpers.py` 继续保存原有通用操作。
@@ -41,7 +45,7 @@ evo_sim/models/plant_insect/
         insects/                 感觉、逐卵择主、取食、繁殖机制
     simulation/                  runtime、固定随机流、世代控制器
         stages/                  七个有明确输入/输出的执行阶段
-    records/                     观察、事件、遗传贡献；只记录已有结果
+    records/                     观察、事件、遗传贡献、文件格式和持久化
     audit/                       文件/批次验收与独立生命周期重建
         lifecycle_checks/        独立遗传、人口、取食、资源、事件检查
     analysis/
@@ -52,7 +56,7 @@ tests/{unit,integration,scientific,acceptance}/
 
 当前执行依赖为 `simulator → simulation → biology`；执行层将已有阶段结果交给
 `records` 格式化。记录中的阶段类型仅在 `TYPE_CHECKING` 下导入，不构成运行时环。
-`audit` 只共享配置和文件设施，独立重建方程与抽样；不导入生产 `biology` 计算。
+`audit` 读取共享的记录格式和配置，独立重建方程与抽样；审计与分析共用记录路径规则。
 `ComputationalLimit` 放入通用 `core/runner.py`，避免遗传层依赖运行层。
 
 七阶段依次为 `prepare_adults → oviposit → inherit_offspring → develop_larvae →

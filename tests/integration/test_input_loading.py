@@ -54,16 +54,8 @@ def test_configuration_reads_main_yaml_and_only_selected_tables():
     assert len(p["genetics"]["loci"]) == 30 and len(p["genetics"]["alleles"]) == 168
 
 
-def test_incomplete_calibration_remains_empty():
-    experimental = read_config("pieris_brassicae_oenin")
-    p = experimental["parameters"]
-    assert p["model_version"] == "0.1.14"
-    response = p["chemical_processing"]["feeding_response"]
-    assert response["antifeedant"]["axis"] is None and response["antifeedant"]["ec50"] is None
-    assert response["antifeedant"]["source"].endswith("#page=157")
-    assert all(value is None for value in response["recruitment"].values())
-    assert "calibration_evidence" not in experimental
-    raises(Config(**dict(p, generations=1)).validate)
+def test_unparameterized_oenin_is_not_a_runnable_scenario():
+    raises(lambda: read_config("pieris_brassicae_oenin"))
 
 
 def test_source_table_preserves_fits_and_source_digests():
@@ -77,12 +69,16 @@ def test_source_table_preserves_fits_and_source_digests():
         assert hashlib.sha256(data).hexdigest() == entry["sha256"]
     by_path = {row["path"]: row for row in rows}
     assert float(by_path["calibration_evidence.ec50_mM"]["current_value"]) == 5.508048354507033
-    assert (
-        by_path["parameters.chemical_processing.feeding_response.recruitment.source"][
-            "current_value"
-        ]
-        == ""
-    )
+    prefix = "parameters.chemical_processing.feeding_response."
+    for field in (
+        "antifeedant.axis",
+        "antifeedant.ec50",
+        "recruitment.midpoint",
+        "recruitment.slope",
+        "recruitment.upper",
+        "recruitment.source",
+    ):
+        assert by_path[prefix + field]["current_value"] == ""
 
 
 def test_saved_runs_keep_exact_table_bytes_and_audit_independently():

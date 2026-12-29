@@ -2,8 +2,8 @@
 
 当前协议为模型0.1.13 / slim-qtl-6 / expression-tuning-contact-3 / nonoverlapping-dose-tolerance-lifecycle-3。
 原始文件名及个体/事件/阶段键保留，但下述列的科学意义已经修改；
-旧0.1.11/0.1.12结果须使用冻结源码解释，不能以新读者重算；本次设计见[非重叠世代说明](nonoverlapping_generations.md)。
-[模型](model.md)、[参数](parameters.md)和[科学修改设计](ecology_v0.1.12_design.md)给出定义。
+旧0.1.11/0.1.12结果须使用冻结源码解释，不能以新读者重算；本次设计见[非重叠世代说明](model.md#nonoverlapping-generations)。
+[模型](model.md)、[参数](parameters.md)和[科学修改设计](model.md#ecology-v0112-design)给出定义。
 
 ## 运行、审计和汇总
 
@@ -21,7 +21,7 @@ python -m evo_sim.models.plant_insect.analysis.summarize_qtl_run --input <batch>
 
 ### 输入表快照
 
-每次重复目录下的 `inputs/` 含该方案所选输入表的原字节副本。`metadata.json` 的 `input_sources` 保存主 YAML 中的来源路径、副本路径和 SHA-256。副本同时列入 `output_sha256`，审计读取结果目录核对，源表之后可以修改或移走。有效模拟参数仍保存在 `metadata.json` 的 `config` 中。
+每次重复目录下的 `inputs/` 含该方案所选输入表的原字节副本。`metadata.json` 的 `input_sources` 保存实际选用的来源路径、副本路径和 SHA-256。外部实验的来源路径按声明文件所在目录解析。副本同时列入 `output_sha256`，审计读取结果目录核对，源表之后可以修改或移走。有效模拟参数仍保存在 `metadata.json` 的 `config` 中。
 
 ### 长程批次记录
 
@@ -95,9 +95,19 @@ A–E绘图入口仍针对P1/P2及mutation_off/qtl_mutating对照；B图改用�
 加入接触坐标，不能把第三植物轴Z画成VOC。F–H谱系分析与--sensitivity入口保留。
 新protocol不支持直接读取0.1.11/0.1.12历史输出。
 
+## 竞争、种群阶段和遗传反馈
+
+`metadata.json` 同时记录输入竞争矩阵、实际矩阵、同质系数来源及创始暴露计算。
+昆虫阶段分解由 `evo_sim.models.plant_insect.analysis.experiments.demographic_decomposition`
+读取已提交账本，报告雌虫比例、交配、潜在卵、接受卵及幼虫招募。分母为零时输出缺失值和原因。
+
+冻结创始库处理的 `founder_genotype_panel.csv` 和 `genetic_feedback_ledger.csv` 记录库及替换。
+替换前的 SLiM 传递记录保留用于审计。遗传贡献字段以缺失值和原因标识无实际遗传传递的情形，
+并保留生态亲缘角色及招募计数。字段含义见[冻结创始库协议](model.md#founder-genetic-feedback)。
+
 ## 非重叠世代实现验证（2026-12-04）
 
-本次是用户授权的生活史与密度制约修改，机制边界见[设计](nonoverlapping_generations.md)。
+本次是用户授权的生活史与密度制约修改，机制边界见[设计](model.md#nonoverlapping-generations)。
 修改前 `74ef150` 原版143组测试通过；完整源码、输入及SHA256在
 `codex/history/before_nonoverlap_74ef150/`，未改写历史结果或共享标签。
 
@@ -122,7 +132,7 @@ A–E绘图入口仍针对P1/P2及mutation_off/qtl_mutating对照；B图改用�
 死亡风险仍使用 `H=X/R`（R=0时H=0），恢复后资源仍为
 `K-(K-post)*exp(-r)`；恢复后的资源继续支持植物繁殖。
 不增加科学参数、不改变任何参数原值，不更改其他生态方程或SLiM。
-推导及预期后果见[设计说明](ecology_v0.1.12_design.md#容量尺度诱导项的授权边界修正2026-11-13)。
+推导及预期后果见[设计说明](model.md#capacity-scaled-tolerance)。
 
 固定K时，Z额外恢复量满足 `0<=ΔZ<=exp(-r0)*rZ*Z*X`，小消费极限趋近0。
 死亡率依旧能对“库存很低、相对损伤很高”的情况作出响应。

@@ -5,6 +5,8 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
+from evo_sim.models.plant_insect.records.schema import NO_GENETIC_TRANSMISSION
+
 UNKNOWN = "unknown"
 UNASSIGNED = "unassigned"
 WEIGHTS = ("conditional_mu", "potential_egg_count", "offspring_count_as_mother")
@@ -169,7 +171,7 @@ def opportunities(states, parents, mappings):
     return rows
 
 
-def ancestry(states, offspring, mappings, reference, loci, transmissions):
+def ancestry(states, offspring, mappings, reference, loci, transmissions, *, feedback_off=False):
     if type(reference) is not int or reference not in states:
         raise ValueError("ancestry reference generation must be an available snapshot")
     loci = loci[loci.organism == "insect"].locus_id.tolist()
@@ -254,11 +256,36 @@ def ancestry(states, offspring, mappings, reference, loci, transmissions):
 
         emit(reference, "reference", mappings[reference, "insect"], current)
         for t in range(reference, max(states)):
+            births = offspring[(offspring.kind == "insect") & (offspring.reproduction_round == t)]
+            if feedback_off:
+                for stage, system_name, targets in (
+                    ("birth", "birth_host", births.birth_host_species),
+                    ("recruitment", "candidate_cluster", mappings[t + 1, "insect"].values()),
+                ):
+                    counts = Counter(targets) or {UNKNOWN: 0}
+                    for target, count in sorted(counts.items()):
+                        rows.append(
+                            dict(
+                                reference_generation=reference,
+                                generation=t + 1,
+                                k=t + 1 - reference,
+                                source_system=system,
+                                target_system=system_name,
+                                target_group=target,
+                                target_lineage_id=UNASSIGNED,
+                                stage=stage,
+                                qtl_copies=np.nan,
+                                total_qtl_copies=count * 2 * len(loci),
+                                fraction=np.nan,
+                                unknown_fraction=np.nan,
+                                status=NO_GENETIC_TRANSMISSION,
+                            )
+                        )
+                continue
             state = states[t]
             parent_genotypes = {
                 int(i): g for i, g in zip(state["insect_ids"], state["insect_genotypes"])
             }
-            births = offspring[(offspring.kind == "insect") & (offspring.reproduction_round == t)]
             records = tx[tx.generation == t + 1]
             if len(records) != len(births) * 2 * len(loci):
                 raise ValueError("incomplete QTL transmission records")

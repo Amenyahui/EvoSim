@@ -94,7 +94,7 @@ def reproduce(g, mothers, fathers, loci, effects, settings, seeds, next_allele):
         NEXT_ALLELE=next_allele,
         MUTATION_SEED=seeds[1],
     )
-    # ponytail: one bounded process per taxon/generation keeps failed transitions disposable;
+    # One bounded process per taxon/generation keeps failed transitions disposable;
     # use a persistent worker only if measured serialization cost warrants rollback complexity.
     with TemporaryDirectory(prefix="evosim_slim_") as temporary:
         folder = Path(temporary)

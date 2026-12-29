@@ -76,7 +76,7 @@ def initial_positions(c, plant_species, insect_species):
 
 
 def candidate_pools(plant_cells, insect_cells, c):
-    # ponytail: O(Nplant*Ninsect) scan for bounded prototypes; index patch occupants for large runs.
+    # O(Nplant*Ninsect) scan for bounded prototypes; index patch occupants for large runs.
     return [
         np.flatnonzero(
             distance(cell, plant_cells, c.spatial["grid_shape"]) <= c.spatial["search_radius"]
@@ -85,8 +85,13 @@ def candidate_pools(plant_cells, insect_cells, c):
     ]
 
 
-def local_competition(plant_cells, labels, alpha, c):
-    """Count each patch once under periodic boundaries; include the focal plant."""
+def neighbor_counts(plant_cells, labels, c):
+    """Per-label focal-inclusive periodic neighbor counts; each patch counted once.
+
+    Returns an (n_plants, n_plant_types) integer array whose row i holds the number
+    of plants of every type inside the Chebyshev radius around plant i, including
+    plant i itself. Identical counting is used by C1 and by the C0 derivation.
+    """
     shape = tuple(c.spatial["grid_shape"])
     occupancy = np.zeros((*shape, len(c.plant_sizes)), dtype=np.int64)
     np.add.at(occupancy, (plant_cells[:, 0], plant_cells[:, 1], labels), 1)
@@ -96,9 +101,45 @@ def local_competition(plant_cells, labels, alpha, c):
     for row in offsets[0]:
         for col in offsets[1]:
             neighbors += np.roll(occupancy, (int(row), int(col)), axis=(0, 1))
-    counts = neighbors[plant_cells[:, 0], plant_cells[:, 1]]
+    return neighbors[plant_cells[:, 0], plant_cells[:, 1]]
+
+
+def local_competition(plant_cells, labels, alpha, c):
+    """Count each patch once under periodic boundaries; include the focal plant."""
+    counts = neighbor_counts(plant_cells, labels, c)
     with np.errstate(over="raise", invalid="raise", divide="raise"):
         return 1 / (1 + np.sum(alpha[labels] * counts, axis=1))
+
+
+def founder_weighted_alpha0(plant_cells, labels, reference_alpha, c):
+    """Derive the label-independent coefficient that preserves founder exposure.
+
+    Under a reference (label-dependent) matrix the realized competition exposure of
+    plant i is E_i = sum_j reference_alpha[s_i, s_j] * n_ij, with n_ij the
+    focal-inclusive neighbor counts. A homogeneous matrix with coefficient alpha0
+    gives exposure alpha0 * N_i where N_i = sum_j n_ij is the total neighborhood
+    size. Requiring identical total exposure over the founder state yields
+
+        alpha0 = sum_i E_i / sum_i N_i.
+
+    This is a pairwise (not per-plant mean) weighting, so it is determined by the
+    frozen founder positions and the reference matrix alone. It consumes no random
+    numbers and does not depend on any simulation outcome.
+
+    Returns the coefficient together with the totals it was derived from.
+    """
+    counts = neighbor_counts(plant_cells, labels, c)
+    exposure = np.sum(reference_alpha[labels] * counts, axis=1)
+    total_neighbors = int(counts.sum())
+    if total_neighbors <= 0:
+        raise ValueError("cannot derive a homogeneous coefficient without founder neighbors")
+    total_exposure = float(exposure.sum())
+    return total_exposure / total_neighbors, dict(
+        total_reference_exposure=total_exposure,
+        total_neighbor_count=total_neighbors,
+        focal_inclusive=True,
+        weighting="pairwise_total_exposure",
+    )
 
 
 def disperse(origins, radius, shape, rng):

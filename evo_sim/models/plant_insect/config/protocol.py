@@ -2,7 +2,7 @@
 
 from evo_sim.core.config import merge_config
 
-from .schema import DEMOGRAPHY
+from .schema import DEMOGRAPHY, MODEL_PROTOCOLS
 
 PIPELINE = {
     "simulation_metadata": {"device": "cpu", "calibration": False, "num_substeps_per_step": 1},
@@ -113,3 +113,30 @@ def materialize(config):
     config = merge_config(PIPELINE, config)
     config["parameters"] = merge_config(FIXED_PARAMETERS, config["parameters"])
     return config
+
+
+def replicate_parameters(base, overrides, replicate):
+    """Resolve a one-based replicate, retaining invalid seeds for the failure ledger."""
+    parameters = merge_config(base, overrides)
+    if type(parameters.get("seed")) is int:
+        parameters["seed"] += replicate - 1
+    return parameters
+
+
+def validate_pipeline(config: dict) -> None:
+    """Require the configured transition to match the current model protocol."""
+    if config["parameters"].get("model_version") not in MODEL_PROTOCOLS:
+        raise ValueError(
+            "Only model protocols 0.1.13 and 0.1.14 execute; use the frozen history for old protocols"
+        )
+    steps = list(config["substeps"].values())
+    transitions = list(steps[0].get("transition", {}).values()) if len(steps) == 1 else []
+    if (
+        len(steps) != 1
+        or steps[0]["active_agents"]
+        or steps[0].get("observation")
+        or steps[0].get("policy")
+        or len(transitions) != 1
+        or transitions[0]["generator"] != "advance_generation"
+    ):
+        raise ValueError("Current protocol requires the adult/larval advance_generation lifecycle")

@@ -2,11 +2,17 @@
 
 import numpy as np
 
+from evo_sim.models.plant_insect.biology.plants.chemistry import outputs
 
-def fecundity(D, V_emit, c, chemical=None):
+
+def fecundity(D, V_emit, c, chemical):
+    """Maternal fecundity multiplier after PSM and VOC synthesis costs.
+
+    ``D`` and ``chemical`` must describe the same genetic PSM concentrations.
+    The additive linear synthesis costs are configured theoretical assumptions,
+    not physiological laws.
+    """
     defense_cost = c.plant_cost * D.sum(axis=1)
-    from evo_sim.models.plant_insect.biology.plants.chemistry import outputs
-
     chemical = np.asarray(chemical, float)
     defense, _ = outputs(chemical)
     if not np.array_equal(defense, D):

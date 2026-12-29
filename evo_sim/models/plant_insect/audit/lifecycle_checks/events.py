@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections.abc import Mapping
 
 import numpy as np
 import pandas as pd
@@ -91,10 +92,44 @@ def check_rows(frame, keys, expected, name):
             close(actual, wanted, context)
 
 
+def saved_config(parameters: Mapping, meta: Mapping) -> Config:
+    """Load the historical v0.1.13 competition table as the maternal-label matrix."""
+    if (
+        meta["version"] == parameters.get("model_version") == "0.1.13"
+        and "plant_competition" not in meta["config"]
+        and "plant_competition" not in parameters
+        and "resolved_plant_competition_alpha" in meta
+        and not {
+            "reference_plant_competition_alpha",
+            "plant_competition_mode",
+            "plant_competition_alpha0_source",
+            "plant_competition_derivation",
+        }.intersection(meta)
+    ):
+        parameters = dict(
+            parameters,
+            plant_competition=dict(
+                mode="maternal_label",
+                alpha0=None,
+                alpha0_source=None,
+                provenance=dict(kind="theoretical_placeholder"),
+            ),
+        )
+    return Config(**parameters)
+
+
+def saved_config_payload(c: Config, original: Mapping) -> dict:
+    """Use the historical payload shape when checking its original fingerprint."""
+    payload = config_payload(c)
+    if "plant_competition" not in original:
+        del payload["plant_competition"]
+    return payload
+
+
 def read_records(path, meta):
     """Read and verify required raw files, configuration fingerprints and snapshots."""
     assert __debug__, "scientific audits require assertions"
-    c = Config(**meta["config"])
+    c = saved_config(meta["config"], meta)
     c.validate()
     assert c.model_version == meta["version"] in MODEL_PROTOCOLS
     assert meta["genetics_version"] == c.genetics["schema_version"]
@@ -102,7 +137,9 @@ def read_records(path, meta):
     assert meta["ecology_rule_version"] == c.model_version
     assert meta["functional_schema"] == "expression-tuning-contact-3"
     assert meta["lifecycle_schema"] == "nonoverlapping-dose-tolerance-lifecycle-3"
-    payload = json.dumps(config_payload(c), sort_keys=True, separators=(",", ":")).encode()
+    payload = json.dumps(
+        saved_config_payload(c, meta["config"]), sort_keys=True, separators=(",", ":")
+    ).encode()
     assert hashlib.sha256(payload).hexdigest() == meta["config_sha256"]
     assert json.loads((path / "status.json").read_text(encoding="utf-8")) == meta["status"]
     for name, digest in meta["output_sha256"].items():

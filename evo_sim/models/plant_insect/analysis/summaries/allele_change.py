@@ -12,6 +12,7 @@ import pandas as pd
 
 from evo_sim.models.plant_insect.analysis.common import sha256
 from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS
+from evo_sim.models.plant_insect.records.schema import NO_GENETIC_TRANSMISSION
 
 FREQUENCIES = (
     "p_parent p_source_mixed p_parent_weighted p_gamete p_birth p_recruit p_retained p_next"
@@ -38,6 +39,8 @@ def decompose_transition(
     transmissions: pd.DataFrame,
     loci: dict[str, list[str]],
     species_counts: dict[str, int],
+    *,
+    feedback_off=(),
 ) -> pd.DataFrame:
     """Account for one committed transition, in dimensionless allele frequencies.
 
@@ -52,6 +55,7 @@ def decompose_transition(
         raise ValueError("adjacent committed snapshots required")
     rows = []
     for kind, names in loci.items():
+        attributed = kind not in feedback_off
         ids = np.asarray(before[kind + "_ids"])
         next_ids = np.asarray(after[kind + "_ids"])
         labels = np.asarray(before[kind + "_species"])
@@ -106,7 +110,7 @@ def decompose_transition(
         inherited = tx.inherited_allele_id.to_numpy(dtype=np.int64).reshape(birth_g.shape)
         actual = tx.child_allele_id.to_numpy(dtype=np.int64).reshape(birth_g.shape)
         expected_parent_ids = np.broadcast_to(ids[roles, None], (len(born), 2, len(names)))
-        if not np.array_equal(actual, birth_g) or not np.array_equal(
+        if (attributed and not np.array_equal(actual, birth_g)) or not np.array_equal(
             tx.parent_id.to_numpy().reshape(birth_g.shape), expected_parent_ids
         ):
             raise ValueError("transmissions do not match recorded children or parents")
@@ -127,7 +131,7 @@ def decompose_transition(
                     np.concatenate(
                         (
                             parent[:, :, l].ravel(),
-                            inherited[:, :, l].ravel(),
+                            inherited[:, :, l].ravel() if attributed else np.empty(0, int),
                             birth_g[:, :, l].ravel(),
                             next_g[:, :, l].ravel(),
                         )
@@ -136,21 +140,27 @@ def decompose_transition(
                 for allele in alleles:
                     z = (parent[:, :, l] == allele).mean(axis=1)
                     p0 = float(z[pm].mean()) if n0 else np.nan
-                    weighted = float(z[role_indices].mean()) if nb else np.nan
-                    mixed = p0 if label is None else np.nan
-                    if label is not None and nb:
+                    weighted = float(z[role_indices].mean()) if attributed and nb else np.nan
+                    mixed = p0 if attributed and label is None else np.nan
+                    if attributed and label is not None and nb:
                         mixed = sum(
                             np.count_nonzero(labels[role_indices] == source)
                             * float(z[labels == source].mean())
                             for source in np.unique(labels[role_indices])
                         ) / (2 * nb)
-                    gamete = float((inherited[bm, :, l] == allele).mean()) if nb else np.nan
+                    gamete = (
+                        float((inherited[bm, :, l] == allele).mean())
+                        if attributed and nb
+                        else np.nan
+                    )
                     birth = float((birth_g[bm, :, l] == allele).mean()) if nb else np.nan
                     recruit = float((birth_g[cm, :, l] == allele).mean()) if nc else np.nan
                     keep = float(z[rm].mean()) if nr else np.nan
                     nxt = float((next_g[nm, :, l] == allele).mean()) if nn else np.nan
                     deltas = np.full(6, np.nan)
-                    if n0 and nn:
+                    if not attributed:
+                        deltas[4] = recruit - birth
+                    elif n0 and nn:
                         deltas = np.zeros(6)
                         if nc:
                             deltas[:5] = (
@@ -183,9 +193,20 @@ def decompose_transition(
                             **dict(zip(COMPONENTS, deltas)),
                             delta_total=nxt - p0,
                             closure_error=float(deltas.sum() - (nxt - p0)),
+                            **(
+                                {}
+                                if attributed
+                                else dict(
+                                    delta_panel_reset=birth - p0,
+                                    genetic_attribution_reason=NO_GENETIC_TRANSMISSION,
+                                )
+                            ),
                         )
                     )
-    return pd.DataFrame(rows, columns=COLUMNS)
+    columns = (
+        COLUMNS + ["delta_panel_reset", "genetic_attribution_reason"] if feedback_off else COLUMNS
+    )
+    return pd.DataFrame(rows, columns=columns)
 
 
 def decompose_run(path: Path) -> tuple[pd.DataFrame, dict[str, str]]:
@@ -217,6 +238,8 @@ def decompose_run(path: Path) -> tuple[pd.DataFrame, dict[str, str]]:
         for kind in ("plant", "insect")
     }
     sizes = {kind: len(meta["config"][kind + "_sizes"]) for kind in loci}
+    feedback = meta["config"].get("genetic_feedback") or {}
+    feedback_off = {kind for kind in loci if feedback.get(kind) == "off"}
     tables = []
     if snapshots:
         with np.load(snapshots[0], allow_pickle=False) as state:
@@ -227,7 +250,11 @@ def decompose_run(path: Path) -> tuple[pd.DataFrame, dict[str, str]]:
             for kind in loci:
                 if np.intersect1d(before[kind + "_ids"], after[kind + "_ids"]).size:
                     raise ValueError("nonoverlapping allele-change records cannot retain parents")
-            tables.append(decompose_transition(before, after, offspring, tx, loci, sizes))
+            tables.append(
+                decompose_transition(
+                    before, after, offspring, tx, loci, sizes, feedback_off=feedback_off
+                )
+            )
             before = after
     result = pd.concat(tables, ignore_index=True) if tables else pd.DataFrame(columns=COLUMNS)
     return result, hashes

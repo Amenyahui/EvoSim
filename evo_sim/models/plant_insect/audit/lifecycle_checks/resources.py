@@ -5,23 +5,68 @@ import numpy as np
 from .events import close, distance
 
 
-def local_density(state, c):
+def reference_alpha(c):
+    """Read the label-dependent reference matrix from the saved configuration."""
+    names = [f"P{s + 1}" for s in range(len(c.plant_sizes))]
+    return np.array([[c.plant_competition_alpha[i][j] for j in names] for i in names])
+
+
+def neighbor_counts(cells, labels, c):
+    """Independent focal-inclusive periodic neighbor counts; each patch counted once."""
+    shape = np.asarray(c.spatial["grid_shape"])
+    radius = c.spatial["competition_radius"]
+    rows = []
+    for cell in cells:
+        inside = distance(cell, cells, shape) <= radius
+        rows.append(np.bincount(labels[inside], minlength=len(c.plant_sizes)))
+    return np.asarray(rows, dtype=np.int64).reshape(len(cells), len(c.plant_sizes))
+
+
+def resolved_alpha(c, founder_cells, founder_labels):
+    """Independently rebuild the executed competition matrix for the declared mode.
+
+    For C1 this is the reference matrix. For C0 the label-independent coefficient
+    is either the pre-declared constant or re-derived from the saved founder state
+    with the same focal-inclusive pairwise total-exposure rule used by production,
+    implemented here without importing the production biology module.
+    """
+    reference = reference_alpha(c)
+    spec = c.plant_competition
+    if spec["mode"] == "maternal_label":
+        return reference, None
+    if spec["alpha0_source"] == "fixed":
+        alpha0 = float(spec["alpha0"])
+        derivation = dict(
+            alpha0=alpha0,
+            alpha0_source="fixed",
+            total_reference_exposure=None,
+            total_neighbor_count=None,
+            focal_inclusive=True,
+            weighting="predeclared_constant",
+        )
+    else:
+        counts = neighbor_counts(founder_cells, founder_labels, c)
+        exposure = np.sum(reference[founder_labels] * counts, axis=1)
+        total_neighbors = int(counts.sum())
+        assert total_neighbors > 0, "founder state has no neighbors"
+        alpha0 = float(exposure.sum()) / total_neighbors
+        derivation = dict(
+            alpha0=alpha0,
+            alpha0_source="founder_exposure",
+            total_reference_exposure=float(exposure.sum()),
+            total_neighbor_count=total_neighbors,
+            focal_inclusive=True,
+            weighting="pairwise_total_exposure",
+        )
+    return np.full_like(reference, alpha0), derivation
+
+
+def local_density(state, c, alpha=None):
     """Independently count focal-inclusive periodic neighbors from saved coordinates."""
     labels, cells = state["plant_species"], state["plant_cells"]
-    names = [f"P{s + 1}" for s in range(len(c.plant_sizes))]
-    alpha = np.array([[c.plant_competition_alpha[i][j] for j in names] for i in names])
-    counts = np.array(
-        [
-            np.bincount(
-                labels[
-                    distance(cell, cells, c.spatial["grid_shape"])
-                    <= c.spatial["competition_radius"]
-                ],
-                minlength=len(names),
-            )
-            for cell in cells
-        ]
-    ).reshape(len(cells), len(names))
+    if alpha is None:
+        alpha = reference_alpha(c)
+    counts = neighbor_counts(cells, labels, c)
     return 1 / (1 + np.sum(alpha[labels] * counts, axis=1))
 
 

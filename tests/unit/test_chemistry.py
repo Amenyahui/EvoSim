@@ -20,6 +20,9 @@ def test_independent_module_paths_and_costs():
     defense, odor = chemistry.outputs(values)
     np.testing.assert_array_equal(defense, [[0.2, 0.6]])
     np.testing.assert_array_equal(odor, [[0.3, 0.4]])
+    np.testing.assert_array_equal(chemistry.plant_voc(defense, odor, c, chemical=values), odor)
+    for old_call, explicit_call in zip(chemistry.reference(c), chemistry.reference(c, None)):
+        np.testing.assert_array_equal(old_call, explicit_call)
     fecundity = _defense.fecundity(defense, odor, c, values)[0]
     np.testing.assert_allclose(fecundity, [0.865])
     for axis in range(5):

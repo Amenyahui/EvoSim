@@ -14,5 +14,5 @@ def streams(c):
             [rng(phase, 0, s) for s in range(len(c.plant_sizes))],
             [rng(phase, 1, s) for s in range(len(c.insect_sizes))],
         )
-        for phase in range(10)
+        for phase in range(10)  # Phase 9 is only consumed by the founder-panel intervention.
     }

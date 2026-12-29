@@ -11,6 +11,7 @@ from evo_sim.models.plant_insect.analysis.common import (
 )
 from evo_sim.models.plant_insect.audit.run import audit_run
 from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS
+from evo_sim.models.plant_insect.records.storage import read_run_status
 
 
 def prepare_diagnostics(batch):
@@ -99,7 +100,7 @@ def summarize(batch):
     settings = read_settings(batch)
     if settings.get("version") not in MODEL_PROTOCOLS:
         raise ValueError("summarize_lifecycle requires the current adult/larval ledgers")
-    status = pd.read_csv(batch / "data/run_status.csv")
+    status = read_run_status(batch / "data/run_status.csv")
     assert read_audit(batch)["runs"] == len(status)
     sources = dict(
         lifecycle_counts="populations",
@@ -202,8 +203,8 @@ def summarize_sensitivity(path):
     import json
     from pathlib import Path
 
-    from evo_sim.core.config import merge_config
     from evo_sim.models.plant_insect.analysis.common import sha256
+    from evo_sim.models.plant_insect.config.protocol import replicate_parameters
     from evo_sim.models.plant_insect.config.schema import Config, config_payload
 
     path = Path(path)
@@ -213,15 +214,14 @@ def summarize_sensitivity(path):
     spec = settings["spec"]
     horizon = int(spec["base"]["generations"])
     status_file = path / "data/run_status.csv"
-    status = pd.read_csv(status_file) if status_file.exists() else pd.DataFrame()
+    status = read_run_status(status_file) if status_file.exists() else pd.DataFrame()
     if not status.empty and status.duplicated(["case", "replicate"]).any():
         raise ValueError("duplicate case/replicate")
     runs, trajectories, diagnostics, evidence = [], [], [], {}
     for case in spec["cases"]:
         for rep in range(1, spec["replicates"] + 1):
             name = case["name"]
-            expected = merge_config(spec["base"], case["overrides"])
-            expected["seed"] += rep - 1
+            expected = replicate_parameters(spec["base"], case["overrides"], rep)
             match = (
                 status[(status.case == name) & (status.replicate == rep)]
                 if not status.empty
@@ -263,12 +263,14 @@ def summarize_sensitivity(path):
                     raise ValueError("generation mismatch")
                 if entry.status != "invalid_parameter":
                     expected = config_payload(Config(**expected))
-                if meta["config"] != expected or int(entry.seed) != expected["seed"]:
-                    raise ValueError("case configuration or seed mismatch")
+                if meta["config"] != expected:
+                    raise ValueError("case configuration mismatch")
                 if meta["source_hash"] != settings["source_sha256"]:
                     raise ValueError("batch and run source fingerprints differ")
                 if entry.status == "invalid_parameter":
                     raise ValueError("invalid parameter: no ecological state")
+                if int(entry.seed) != expected["seed"]:
+                    raise ValueError("case seed mismatch")
                 terminal = int(entry.generation)
                 if entry.status == "completed" and terminal != horizon:
                     raise ValueError("completed run did not reach horizon")

@@ -104,6 +104,46 @@ def reject_rehashed_tampering(path, table, corrupt):
         (path / "metadata.json").write_bytes(original_meta)
 
 
+def test_audit_reconstructs_panel_and_rejects_rehashed_feedback_tampering():
+    c = fixture(
+        generations=2,
+        insect_sizes=[40],
+        genetic_feedback=dict(
+            plant="off",
+            insect="off",
+            panel_source="founder_snapshot",
+            protocol_id="E4",
+            provenance="independent audit regression",
+        ),
+    )
+    result = simulate(c)
+    assert result["metadata"]["status"]["status"] == "completed"
+    assert {row["kind"] for row in result["offspring"]} == {"plant", "insect"}
+    assert result["mutations"], "exercise discarded pre-replacement births"
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "run"
+        save_result(result, path)
+        checked = audit_run(path)
+        assert checked["genetic_feedback_audit"] and checked["transitions"] == 2
+        assert checked["panel_replacements"] == len(result["offspring"])
+
+        def set_first(frame, column, value):
+            frame.loc[frame.index[0], column] = value
+
+        for table, column, target in (
+            ("founder_genotype_panel", "panel_species", "H99"),
+            ("genetic_feedback_ledger", "panel_sha256", "0" * 64),
+            ("offspring", "panel_genotype_id", -1),
+            ("gamete_transmissions", "child_allele_id", -1),
+            ("mutations", "discarded_by_intervention", False),
+            ("parents", "realized_genetic_contribution", 0.0),
+            ("host_flows", "genetic_contribution", 0.0),
+        ):
+            reject_rehashed_tampering(
+                path, table, lambda f, col=column, value=target: set_first(f, col, value)
+            )
+
+
 def test_v016_audit_dead_larvae_and_rehashed_tampering():
     result = simulate(fixture())
     assert result["metadata"]["status"]["status"] == "completed"

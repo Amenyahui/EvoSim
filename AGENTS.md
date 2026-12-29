@@ -222,6 +222,8 @@ EvoSim/
 │           │
 │           ├── records/
 │           │   ├── __init__.py
+│           │   ├── schema.py
+│           │   ├── storage.py
 │           │   ├── observations.py
 │           │   ├── events.py
 │           │   └── contributions.py
@@ -429,8 +431,10 @@ Includes:
 - Reproductive events.
 - Genetic contributions.
 - Stage-level records.
+- Output table schemas, run paths, and persistence of committed records.
 
 Recording code must not independently calculate biological outcomes.
+Audit and analysis may import the record format without importing the batch entry point.
 
 ## 4.6 audit/
 
@@ -777,7 +781,8 @@ python -m tests
 Install development dependencies if necessary:
 
 ```bash
-python -m pip install -e ".[dev]"
+python -m pip install -r requirements.txt
+python -m pip install "ruff>=0.9"
 ```
 
 Do not claim a test passed unless it was actually executed.
@@ -1102,7 +1107,7 @@ they forward to current implementations and do not duplicate scientific logic.
 # 18. Scientific Protocol v0.1.12 (2026-11-09)
 
 The user explicitly authorized the ecological scientific modification documented in
-`docs/ecology_v0.1.12_design.md`. Current plant coordinates are PSM1, PSM2, Z,
+`docs/model.md#ecology-v0112-design`. Current plant coordinates are PSM1, PSM2, Z,
 VOC1, VOC2; insect coordinates have ten axes including two raw contact responses.
 Processing acts after ingestion, never on food demand. Defoliation is actual
 consumption / pre-feeding stock; tolerance changes recovery, and recovered stock
@@ -1115,7 +1120,7 @@ speciation/reproductive-isolation mechanisms remain unchanged.
 
 The user authorized nonoverlapping plant generations and restoration of v0.1.7
 local density regulation, explicitly choosing alpha=0.02 within maternal labels
-and alpha=0.005 between labels. See `docs/nonoverlapping_generations.md`.
+and alpha=0.005 between labels. See `docs/model.md#nonoverlapping-generations`.
 Every parent exits after its reproduction opportunity; the next plant population
 contains only offspring, with reference feeding stock K each generation. Density
 acts on maternal fecundity through focal-inclusive periodic local counts; no

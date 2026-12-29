@@ -259,6 +259,36 @@ def test_zero_generation_is_valid_diagnosis_but_not_transition_acceptance():
         assert tables["trajectories"].insects.eq(0).all()
 
 
+def test_invalid_seed_is_auditable_and_preserves_unknown_outcomes():
+    c = small_config(generations=0)
+    spec = dict(
+        base=config_payload(c),
+        replicates=2,
+        cases=[dict(name="001", overrides={})]
+        + [
+            dict(name=name, overrides={"seed": seed})
+            for name, seed in (("text", "bad"), ("null", None), ("boolean", True))
+        ],
+    )
+    with TemporaryDirectory() as tmp:
+        path = run(spec, Path(tmp) / "batch")
+        report = audit(path)
+        assert report["integrity_status"] == "passed"
+        assert report["successful_runs"] == 2 and report["failed_runs"] == 6
+        assert not report["acceptance_passed"]
+        tables, _ = summarize_sensitivity(path)
+        valid = tables["runs"].case.eq("001")
+        assert tables["runs"].loc[valid, "seed"].astype(int).tolist() == [c.seed, c.seed + 1]
+        assert tables["runs"].loc[valid, "audited"].all()
+        assert tables["runs"].loc[~valid, "coexistence_outcome"].eq("unknown").all()
+        assert (
+            tables["runs"]
+            .loc[~valid, "audit_error"]
+            .eq("invalid parameter: no ecological state")
+            .all()
+        )
+
+
 if __name__ == "__main__":
     for name, check in list(globals().items()):
         if name.startswith("test_") and callable(check):

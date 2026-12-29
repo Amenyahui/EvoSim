@@ -20,9 +20,13 @@ def merge_config(base, overrides):
 
 
 def read_config(path):
-    config = yaml.load(
-        Path(path).read_text(encoding="utf-8"), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)
-    )
+    try:
+        config = yaml.load(
+            Path(path).read_text(encoding="utf-8"),
+            Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader),
+        )
+    except (OSError, UnicodeError, yaml.YAMLError) as error:
+        raise ValueError(f"Cannot read configuration {path}: {error}") from error
     if not isinstance(config, dict):
         raise ValueError("Configuration must be a mapping")
     return config

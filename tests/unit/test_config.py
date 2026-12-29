@@ -15,10 +15,12 @@ import yaml
 from evo_sim.core.config import merge_config
 from evo_sim.models.plant_insect import Config, get_runner, simulate
 from evo_sim.models.plant_insect.analysis.diagnose_initial_conditions import main as diagnose
-from evo_sim.models.plant_insect.audit.run import audit_run
+from evo_sim.models.plant_insect.audit.run import audit, audit_run
 from evo_sim.models.plant_insect.batch import save_result
 from evo_sim.models.plant_insect.biology.genetics.qtl import GeneticState
 from evo_sim.models.plant_insect.config.loader import CONFIG_PATH, read_config
+from evo_sim.models.plant_insect.config.schema import config_payload
+from evo_sim.models.plant_insect.main import main
 from tests.support import config, raises
 
 
@@ -30,25 +32,27 @@ def test_yaml_is_complete_and_missing_parameters_fail():
     )
     scenarios = document["scenarios"]
     for name in scenarios:
-        if name == "pieris_brassicae_oenin":
-            continue
         loaded = read_config(name)
         values = dict(
             loaded["parameters"], generations=loaded["simulation_metadata"]["num_steps_per_episode"]
         )
-        assert set(values) == {field.name for field in fields(Config)} - (
-            {"study_site", "functional_modules"}
-            if values["model_version"] != "0.1.13"
-            else {"study_site"}
-        ), name
+        optional = {"study_site", "genetic_feedback"}
+        if values["model_version"] != "0.1.13":
+            optional.add("functional_modules")
+        assert set(values) == {field.name for field in fields(Config)} - optional, name
         for case in loaded["batch"]["cases"]:
             Config(**merge_config(values, case["overrides"])).validate()
     assert all(
         field.default is MISSING and field.default_factory is MISSING
         for field in fields(Config)
-        if field.name not in {"eta_shared", "functional_modules", "study_site"}
+        if field.name not in {"eta_shared", "functional_modules", "study_site", "genetic_feedback"}
     )
     values = dict(get_runner().config["parameters"], generations=1)
+    historical = Config(**values)
+    historical.validate()
+    assert historical.genetic_feedback is None
+    assert config_payload(historical) == ({"study_site": None} | values)
+    raises(Config(**values, genetic_feedback={"protocol_id": "E4"}).validate)
     provenance = get_runner().config["parameters"]["parameter_provenance"]
     provenance["plant_offspring_lambda"]["P1"]["kind"] = "measured"
     assert provenance["plant_offspring_lambda"]["P2"]["kind"] == "theoretical_placeholder"
@@ -199,3 +203,56 @@ def test_initial_diagnostics_reads_scenarios_and_replicates_from_yaml():
         assert frame.replicate.tolist() == [1, 2]
         assert (frame.case == "custom").all()
         assert (frame.plants == 5).all() and (frame.insects == 0).all()
+
+
+def test_external_experiment_yaml_inheritance_and_execution():
+    inputs = CONFIG_PATH.parent / "inputs/current"
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        parent = root / "parent" / "experiment.yaml"
+        child = root / "child" / "experiment.yaml"
+        parent.parent.mkdir()
+        child.parent.mkdir()
+        species = parent.parent / "species.csv"
+        competition = child.parent / "competition.csv"
+        species.write_bytes((inputs / "single_species.csv").read_bytes())
+        competition.write_bytes((inputs / "single_competition.csv").read_bytes())
+        parent.write_text(
+            yaml.safe_dump(
+                dict(extends="current_single_ancestor", input_files=dict(species="species.csv"))
+            ),
+            encoding="utf-8",
+        )
+        child.write_text(
+            yaml.safe_dump(
+                dict(
+                    extends="../parent/experiment.yaml",
+                    input_files=dict(competition="competition.csv"),
+                    parameters=dict(plant_sizes=[8], insect_sizes=[6]),
+                    simulation_metadata=dict(num_steps_per_episode=1),
+                    batch=dict(replicates=1, cases=[dict(name="external", overrides={})]),
+                )
+            ),
+            encoding="utf-8",
+        )
+        loaded = read_config(child)
+        assert loaded == read_config(config_path=child) == get_runner(config_path=child).config
+        assert get_runner(str(child)).config == loaded
+        for name, file in (("species", species), ("competition", competition)):
+            assert Path(loaded["input_sources"][name]["path"]) == file
+            assert loaded["input_table_bytes"][f"inputs/{name}.csv"] == file.read_bytes()
+        raises(lambda: read_config("current", config_path=child))
+        cycle = root / "cycle.yaml"
+        cycle.write_text("extends: cycle.yaml\n", encoding="utf-8")
+        raises(lambda: read_config(config_path=cycle))
+        catalog = root / "catalog.yaml"
+        catalog.write_bytes(CONFIG_PATH.read_bytes())
+        copytree(CONFIG_PATH.parent / "inputs", root / "inputs")
+        assert (
+            read_config("current_base", config_path=catalog)["parameters"]
+            == read_config("current_base")["parameters"]
+        )
+        out = root / "batch"
+        with redirect_stdout(io.StringIO()):
+            main(["--config", str(child), "--out", str(out)])
+            assert audit(out, min_transitions=1)["acceptance_passed"]

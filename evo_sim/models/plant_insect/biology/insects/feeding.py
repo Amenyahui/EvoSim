@@ -3,6 +3,7 @@
 import numpy as np
 
 from evo_sim.models.plant_insect.biology.plants import defense
+from evo_sim.models.plant_insect.biology.traits import maternal_fecundity
 
 
 def log_logistic(exposure, midpoint, slope):
@@ -155,7 +156,7 @@ def allocate_resources(host, capacity, dmax, *, adjusted=None):
         consumed = np.bincount(host[found], weights=x[found], minlength=len(capacity))
     excess = consumed > capacity
     if excess.any():
-        # ponytail: bounded common-factor search only for hosts still over budget.
+        # Bounded common-factor search only for hosts still over budget.
         low = np.zeros(len(capacity))
         high = np.ones(len(capacity))
         for _ in range(64):
@@ -209,8 +210,6 @@ def settle_feeding(
     q[found] = unlimited
     chemical = np.asarray(chemical)
     fp, defense_cost, voc_cost = defense.fecundity(D, V_emit, c, chemical)
-    from evo_sim.models.plant_insect.biology.traits import maternal_fecundity
-
     if module_traits is None:
         raise ValueError("module feeding diagnostics require original expression/tuning traits")
     fi = maternal_fecundity(module_traits, c)[0]

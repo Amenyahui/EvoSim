@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from .schema import NO_GENETIC_TRANSMISSION
+
 ALLELE_COLUMNS = (
     "generation offspring_generation kind species locus_id allele_id N_parent N_offspring "
     "p_parent p_parent_weighted p_offspring delta_parent_contribution delta_transmission"
@@ -15,21 +17,29 @@ def mark_uncommitted(parents):
         row.setdefault("contribution_committed", False)
 
 
-def commit_parent_contributions(parent_groups):
+def commit_parent_contributions(parent_groups, *, genetic_feedback=True):
     for rows in parent_groups:
         for row in rows:
-            row["realized_genetic_contribution"] = (
-                row["offspring_count_as_mother"] + row["offspring_count_sired"]
-            ) / 2
+            if genetic_feedback:
+                row["realized_genetic_contribution"] = (
+                    row["offspring_count_as_mother"] + row["offspring_count_sired"]
+                ) / 2
+            else:
+                row.update(
+                    realized_genetic_contribution=None,
+                    realized_recruitment_contribution=None,
+                    genetic_attribution_reason=NO_GENETIC_TRANSMISSION,
+                )
             row["contribution_committed"] = True
 
 
 def allele_contributions(
-    current, offspring, parent_groups, genetic, generation, sizes, plant_records
+    current, offspring, parent_groups, genetic, generation, sizes, plant_records, *, feedback_off=()
 ):
     """Parent/child allele union per species/locus; extinct offspring are missing."""
     rows = []
     for k, kind in enumerate(("plant", "insect")):
+        attributed = kind not in feedback_off
         before = current.plants if k == 0 else current.insects
         after = offspring.plants if k == 0 else offspring.insects
         lookup = {row["individual_id"]: row for row in parent_groups[k]}
@@ -39,7 +49,10 @@ def allele_contributions(
         for s in range(sizes[k]):
             parent_mask, child_mask = before.species == s, after.species == s
             n, next_n = int(parent_mask.sum()), int(child_mask.sum())
-            if kind == "plant":
+            if not attributed:
+                weighted_parents = before.genotypes
+                w = np.zeros(len(before))
+            elif kind == "plant":
                 ids = {int(id_): i for i, id_ in enumerate(before.ids)}
                 w = np.zeros(len(before))
                 for record in plant_records:
@@ -50,7 +63,7 @@ def allele_contributions(
             else:
                 w = weights[parent_mask]
                 weighted_parents = before.genotypes[parent_mask]
-            if not np.isclose(w.sum(), next_n):
+            if attributed and not np.isclose(w.sum(), next_n):
                 raise ValueError("biparental contribution does not equal offspring population")
             for l, locus in enumerate(genetic.loci[kind]):
                 parental = before.genotypes[parent_mask, :, l]
@@ -60,8 +73,10 @@ def allele_contributions(
                 ):
                     z = (parental == allele_id).sum(axis=1) / 2
                     p = float(z.mean()) if n else np.nan
-                    wz = (weighted_parents[:, :, l] == allele_id).sum(axis=1) / 2
-                    weighted = float(w @ wz / next_n) if next_n else np.nan
+                    weighted = np.nan
+                    if attributed and next_n:
+                        wz = (weighted_parents[:, :, l] == allele_id).sum(axis=1) / 2
+                        weighted = float(w @ wz / next_n)
                     actual = float(np.mean(child == allele_id)) if next_n else np.nan
                     rows.append(
                         dict(
@@ -78,12 +93,17 @@ def allele_contributions(
                             p_offspring=actual,
                             delta_parent_contribution=weighted - p,
                             delta_transmission=actual - weighted,
+                            **(
+                                {}
+                                if attributed
+                                else {"genetic_attribution_reason": NO_GENETIC_TRANSMISSION}
+                            ),
                         )
                     )
     return rows
 
 
-def contributions(rows, mothers, fathers, survived):
+def contributions(rows, mothers, fathers, survived, *, genetic_feedback=True):
     bm = np.bincount(mothers, minlength=len(rows))
     bf = np.bincount(fathers, minlength=len(rows))
     rm = np.bincount(mothers[survived], minlength=len(rows))
@@ -96,4 +116,4 @@ def contributions(rows, mothers, fathers, survived):
             recruited_count_sired=int(rf[i]),
             realized_recruitment_contribution=float((rm[i] + rf[i]) / 2),
         )
-    commit_parent_contributions([rows])
+    commit_parent_contributions([rows], genetic_feedback=genetic_feedback)

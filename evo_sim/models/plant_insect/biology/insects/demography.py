@@ -37,7 +37,7 @@ def validate_sexual(c):
 
 
 def mating_candidates(labels, cells, donor, mother, radius, shape):
-    # ponytail: quadratic scan for bounded prototypes; patch indexing if profiling warrants it.
+    # Quadratic scan for bounded prototypes; patch indexing if profiling warrants it.
     candidates = []
     for i in range(len(labels)):
         mask = donor & (labels == labels[i]) & (distance(cells[i], cells, shape) <= radius)

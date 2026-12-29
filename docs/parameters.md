@@ -1,7 +1,7 @@
 # v0.1.13 参数、输入与证据
 
 本版参数为理论假设，未按自然系统标定，也未按模拟共存、专化或成种结果拟合。
-方程、适用范围见[模型](model.md)，本次科学修改理由见[非重叠世代设计](nonoverlapping_generations.md)。
+方程、适用范围见[模型](model.md)，本次科学修改理由见[非重叠世代设计](model.md#nonoverlapping-generations)。
 v0.1.12 的化学、遗传、识别、摄入和耐受参数保持，旧版本完整保存在冻结源码中。
 原0.1.11逐字段表及文档完整保存于Git提交fd9ba73和冻结源码包；当前[参数清单](parameter_inventory.csv)
 包含默认方案的参数、单位、证据地位，以及各输入方案的来源和源表哈希。
@@ -22,7 +22,6 @@ v0.1.12 的化学、遗传、识别、摄入和耐受参数保持，旧版本完
 | demographic_sensitivity | 十种植物，单株资源容量为 10。比较基准、关闭或减半食害死亡、减半或加倍基础恢复、竞争半径为 0、无虫。 | 200 | 4 |
 | initial_conditions | 检查初始空间、种群与资源。植物总数为 20、60 或 100，分别与有虫和无虫处理组合。20 株另设 6 只昆虫组，其余有虫组为 60 只。 | 0 | 4 |
 | review_diagnostics | 十种植物的有限期诊断。包括突变开关和无虫对照。空间对照分别把寄主搜索、昆虫交配、昆虫扩散半径增至 5，每组只改一项半径。全局寄主搜索仍最多抽取 8 株候选。 | 300 | 4 |
-| pieris_brassicae_oenin | 大菜粉蝶与 oenin 的拒食和招募标定。现阶段缺少模型浓度换算和招募配对数据。 | 5 | 待标定 |
 
 ## 输入与遗传
 
@@ -58,9 +57,37 @@ v0.1.12 的化学、遗传、识别、摄入和耐受参数保持，旧版本完
 保留旧PSM1/PSM2、VOC2和八个昆虫坐标的输入效应中心，没有根据新模拟结果反向调整。
 SLiM 5.2双亲遗传及标记重组算法不变；新增位点导致抽样和轨迹不与旧协议相同。
 
+### P0-1 植物竞争对照
+
+`plant_competition.mode` 默认为 `maternal_label`，使用植物母源标签的竞争矩阵。
+`homogeneous` 对所有标签组合使用同一系数。该模式仅用于理论对照。选择
+`alpha0_source: fixed` 时显式填写 `alpha0`。选择 `alpha0_source: founder_exposure` 时，
+系数由创始状态的总竞争暴露除以总邻居计数确定，邻居含焦点植株。输入矩阵和实际使用的
+系数均记录在运行元数据中。
+
+### P0-3 遗传反馈实验
+
+省略 `genetic_feedback` 时采用常规双亲遗传，有昆虫时对应 E1。显式声明处理时，填写下表的
+`protocol_id`、`plant`、`insect`，并设置 `panel_source: founder_snapshot` 和非空的
+`provenance` 研究来源。YAML 中的 `'on'`、`'off'` 应加引号。E1–E4 要求初始昆虫总数大于零，
+E5–E6 要求初始昆虫总数为零，例如 `insect_sizes: [0]`。
+
+| protocol_id | plant | insect | 初始昆虫 |
+| --- | --- | --- | --- |
+| E1 | on | on | 有 |
+| E2 | on | off | 有 |
+| E3 | off | on | 有 |
+| E4 | off | off | 有 |
+| E5 | on | na | 无 |
+| E6 | off | na | 无 |
+
+`genetics.mutation_enabled` 独立控制替换前 SLiM 传递中的突变。关闭遗传反馈的类群进入实际选择的
+基因型来自创始库，替换过程中被丢弃的突变仍在审计原账中保留。试验解释及记录格式见
+[冻结创始库协议](model.md#founder-genetic-feedback)。
+
 ## 摄入与化学处理
 
-下表记录 v0.1.13 的参数。v0.1.14 的拟合参数和来源字段见[拒食和招募](psm_antifeedant_design.md)。
+下表记录 v0.1.13 的参数。v0.1.14 的拟合参数和来源字段见[拒食和招募](#antifeedant-recruitment-design)。
 
 | 配置项 | 当前值 | 单位与含义 | 来源/限制 |
 | --- | --- | --- | --- |
@@ -92,9 +119,62 @@ oenin（锦葵色素-3-O-葡萄糖苷氯化物）。每组 9 只。干物质摄�
 | 模型 PSM 轴、模型单位下的 EC50 | 待标定 | 缺少 oenin 的 mM 浓度与模型坐标的对应关系 |
 | 招募半效摄入比例、斜率、上限及来源 | 待标定 | 缺少匹配虫群的实际摄入和按期羽化配对数据 |
 
-在[主 YAML](../evo_sim/models/plant_insect/config.yaml) 的 `pieris_brassicae_oenin` 方案中，
-实验原单位的拟合值、区间和出处记录在参数表。运行时由 YAML 的 `parameters.chemical_processing.feeding_response`
-提供取食与招募参数。原始观测和拟合结果 CSV 用于复核，模拟与独立审计均从配置读取参数。
+参数表保留实验单位的拟合值、置信区间和出处。模型轴、模型单位下的 EC50 及招募参数仍为空。主 YAML 只列可运行的方案。
+
+<a id="antifeedant-recruitment-design"></a>
+
+#### 剂量反应模型与配置
+
+本次科学修改要求独立标定拒食和营养招募。默认入口继续执行已发布的
+v0.1.13。v0.1.14 要求两条曲线的拟合参数和数据出处。
+oenin 的实验拟合结果记录在参数表。模型 PSM 轴和浓度换算尚缺，招募参数也未标定。
+
+##### 拒食与摄入
+
+借用 [Ritz 等（2015），式 2](https://doi.org/10.1371/journal.pone.0146021)
+的对数逻辑斯蒂剂量反应。在上下渐近值分别为 1 和 0 的设定下，
+有参考摄入量 M 的幼虫对经标定的一个 PSM 轴 C 的取食需求为
+`d = M / (1 + (C / EC50)^b)`。EC50 和 C 使用同一模型轴单位，b 必须为正。
+浓度归零时 d=M。同株比例分配给出实际摄入 x，植物消费和化学剂量按 x 计算。
+
+用均质、充足的处理食物和对照食物，在固定窗口内进行无选择试验，测量
+实际摄入并拟合相对摄入。可参考 [Díaz 等的摄食抑制指标与剂量系列](https://doi.org/10.3390/molecules28030975)
+和[南方黏虫的无选择试验](https://www.scielo.cl/scielo.php?pid=S0718-34292015000400009&script=sci_arttext)。
+选择试验只提供测量方法的先例。单轴曲线适用于已验证的化合物、虫群和背景条件。
+推断两个化合物的混合效应需要相应的混合处理数据。
+
+##### 营养与按期招募
+
+在无额外受试 PSM、营养组成固定的限食试验中，记录固定窗口实际摄入及
+是否在规定日期前羽化。用相同的对数逻辑斯蒂函数族拟合递增曲线
+`N = upper / (1 + (midpoint / (x/M))^slope)`，零摄入时取曲线极限 0。
+midpoint 为半最大营养招募所对应的参考摄入比例，upper 为拟合上限。
+[Gols 等（2022）](https://doi.org/10.1111/eea.13192) 的限食研究支持这一生物路径。
+[Legault 与 Kingsolver（2020）](https://doi.org/10.1086/709503) 的发育模型
+提供固定期限内发育是否完成的机制依据。这两篇文献提供机制依据，
+曲线形状来自 Ritz 等的统计模型，具体参数需要匹配的羽化时间和实际摄入数据。
+摄入后毒性和抗营养可用实际摄入匹配的含 PSM 和无 PSM 处理独立估计。
+v0.1.14 对非零化学存活惩罚要求提供拟合该惩罚及其剂量模型的实证来源。
+只标定了取食和营养时，将两组化学惩罚权重设为零。
+
+##### 配置与验证
+
+在外部实验 YAML 中用 `extends: current` 继承内置方案，并指定 `parameters.model_version: 0.1.14`，
+将 `chemical_processing.nutrition_exponent` 设为空值，并提供以下拟合结果：
+
+- `chemical_processing.feeding_response.antifeedant` 包含 `axis`（PSM1 或 PSM2）、
+  `ec50`、`slope` 和 `source`（可追溯的 HTTPS 论文或数据链接）。
+- `chemical_processing.feeding_response.recruitment` 包含 `midpoint`、`slope`、
+  `upper` 和 `source`。拟合数据应与模拟虫群、取食窗口和参考摄入定义匹配。
+- 启用非零 `toxicity_weights` 或 `antinutrition_weights` 时，设置
+  `chemical_processing.provenance.kind: empirical_fit` 及实证拟合的 `source` 链接。
+  仅运行已标定的取食和营养曲线时，两组权重均设为 `[0, 0]`。
+
+保存实验文件后，使用 `python -m evo_sim --config experiment.yaml --out results/experiment` 运行。
+
+无限资源反事实仍以拒食后需求为摄入量。创始个体按单只幼虫与实际植物库存计算。
+生产和审计使用同样的输入，各自计算并核验实际摄入、招募和固定寄主参考面板。
+旧草案的数值及参数无法归入本版，旧验证记录不用于证明新机制。
 
 ## 植物与成本
 

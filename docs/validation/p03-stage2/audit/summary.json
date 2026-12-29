@@ -1,0 +1,65 @@
+{
+  "model_protocol": "0.1.13",
+  "planned_transitions_per_run": 100,
+  "runs": 24,
+  "seeds": [
+    20261102,
+    20261103,
+    20261104,
+    20261105
+  ],
+  "treatments": [
+    "E1",
+    "E2",
+    "E3",
+    "E4",
+    "E5",
+    "E6"
+  ],
+  "integrity_status": "passed",
+  "execution_success": true,
+  "prefix_passes": 24,
+  "common_transitions_per_run": 5,
+  "horizon_completed": 22,
+  "biological_terminal": [
+    {
+      "case": "E4",
+      "seed": 20261104,
+      "generation": 50
+    },
+    {
+      "case": "E3",
+      "seed": 20261105,
+      "generation": 94
+    }
+  ],
+  "technical_truncations": 0,
+  "states": 2368,
+  "transitions": 2344,
+  "event_rows": 1308353,
+  "plant_rows": 1111724,
+  "offspring_rows": 2425190,
+  "alleles_checked": 4032,
+  "mutations_checked": 0,
+  "panel_replacements": 1219174,
+  "panel_replacements_by_treatment": {
+    "E1": 0,
+    "E2": 322056,
+    "E3": 75975,
+    "E4": 406541,
+    "E5": 0,
+    "E6": 414602
+  },
+  "max_resource_overrun": 0.0,
+  "max_relative_balance_error": 0.0,
+  "reader_code_sha256": {
+    "events": "22f0e9331b7b71af4770ba2b4856553e7ad6e216b249ddba1db80cc13dc5cf6e",
+    "run": "33d3fa0eaa5042a2c0163777d75f2527841a5452e7e388888c80de74c8196d45",
+    "lifecycle": "4592ce27ed099d495e7baf2a5bb4a4fe4fe13d682810bf77688b44271020c009"
+  },
+  "resources": {
+    "observed_peak_audit_rss_mib": 576.9,
+    "max_concurrent_audits": 3,
+    "median_audit_seconds": 507.891
+  }
+}

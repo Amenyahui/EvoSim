@@ -25,6 +25,7 @@ from evo_sim.models.plant_insect.analysis.common import (
 )
 from evo_sim.models.plant_insect.config.loader import read_analysis_config
 from evo_sim.models.plant_insect.config.schema import MODEL_PROTOCOLS
+from evo_sim.models.plant_insect.records.schema import NO_GENETIC_TRANSMISSION
 
 UNASSIGNED = "unassigned"
 UNKNOWN = "unknown"
@@ -87,7 +88,7 @@ def cluster_genotypes(ids, pools, genotypes, *, kind, generation, design):
             i = root[i]
         return i
 
-    # ponytail: O(N²L) time, O(NL) working memory; partition/index if large batches need it.
+    # O(N²L) time, O(NL) working memory; partition/index if large batches need it.
     for i in range(len(ids)):
         candidates = np.flatnonzero((pools == pools[i]) & (np.arange(len(ids)) > i))
         a, b = g[i], g[candidates]
@@ -157,6 +158,7 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
     offspring = pd.read_csv(checked("offspring.csv"), float_precision="round_trip")
     events = pd.read_csv(checked("events.csv"), float_precision="round_trip")
     parents = pd.read_csv(checked("parents.csv"), float_precision="round_trip")
+    feedback = metadata.get("config", {}).get("genetic_feedback") or {}
     required = {
         "kind",
         "offspring_id",
@@ -202,6 +204,7 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
     for t in sorted(states):
         state = states[t]
         for kind in KINDS:
+            attributed = feedback.get(kind) != "off"
             pools = (
                 np.zeros(len(state["plant_ids"]), dtype=int)
                 if kind == "plant"
@@ -231,7 +234,7 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
                         source = _source(previous, ident)
                         weights[source, target] += 0.5
                 for source, target in sorted(weights):
-                    if source in groups[t - 1, kind] and target in current:
+                    if attributed and source in groups[t - 1, kind] and target in current:
                         incoming[target].add(source)
                         outgoing[source].add(target)
                     tables["transitions"].append(
@@ -241,12 +244,22 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
                             target_generation=t,
                             source_cluster=source,
                             target_cluster=target,
-                            recruited_genetic_contribution=weights[source, target],
+                            recruited_genetic_contribution=weights[source, target]
+                            if attributed
+                            else None,
                             retained_individuals=0,
+                            **(
+                                {}
+                                if attributed
+                                else dict(
+                                    ecological_recruited_parent_roles=weights[source, target],
+                                    genetic_attribution_reason=NO_GENETIC_TRANSMISSION,
+                                )
+                            ),
                         )
                     )
                 for old, details in groups[t - 1, kind].items():
-                    if not outgoing[old]:
+                    if attributed and not outgoing[old]:
                         pool_alive = np.any(pools == details["compatibility_pool"])
                         represented = any(source == old for source, _ in weights)
                         tables["lineage_events"].append(
@@ -277,7 +290,10 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
                     if merge
                     else ("split" if split else "continue" if sources else "origin")
                 )
-                if event == "continue":
+                if t and not attributed:
+                    event = "unavailable"
+                    lineage, age = UNASSIGNED, None
+                elif event == "continue":
                     lineage, age = continuity[sources[0]]
                     age += 1
                 else:
@@ -293,7 +309,9 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
                         size=details["size"],
                         lineage_id=lineage,
                         continuity_generations=age,
-                        persistent_candidate=age >= design["persistence_generations"],
+                        persistent_candidate=age >= design["persistence_generations"]
+                        if age is not None
+                        else None,
                     )
                 )
                 tables["lineage_events"].append(
@@ -303,7 +321,7 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
                         event=event,
                         source_clusters=json.dumps(sources),
                         target_cluster=label,
-                        reason="",
+                        reason=NO_GENETIC_TRANSMISSION if event == "unavailable" else "",
                         event_scope="operational_component",
                     )
                 )
@@ -320,7 +338,9 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
                         lineage_id=lineage,
                         component_size=component_sizes[int(ident)],
                         continuity_generations=age,
-                        persistent_candidate=age >= design["persistence_generations"],
+                        persistent_candidate=age >= design["persistence_generations"]
+                        if age is not None
+                        else None,
                     )
                 )
             for pool in all_pools[kind]:
@@ -501,7 +521,13 @@ def _summarize_run(folder, design, ancestry_reference_generation=None):
         loci = pd.read_csv(checked("genetic_loci.csv"))
         transmissions = pd.read_csv(checked("gamete_transmissions.csv"))
         tables["qtl_ancestry"] = lineage_observations.ancestry(
-            states, offspring, mappings, ancestry_reference_generation, loci, transmissions
+            states,
+            offspring,
+            mappings,
+            ancestry_reference_generation,
+            loci,
+            transmissions,
+            feedback_off=feedback.get("insect") == "off",
         )
         for row in tables["qtl_ancestry"]:
             if row["target_system"] == "candidate_cluster":
@@ -540,9 +566,14 @@ def summarize(batch, design, ancestry_reference_generation=None):
         processing.append(dict(case=run.case, replicate=run.replicate, status="summarized"))
     output = batch.summary_dir / "lineages"
     output.mkdir(parents=True, exist_ok=True)
+    table_columns = TABLE_COLUMNS.copy()
+    if any("genetic_attribution_reason" in row for row in collected["transitions"]):
+        table_columns["transitions"] += (
+            " ecological_recruited_parent_roles genetic_attribution_reason"
+        )
     frames = {
         name: pd.DataFrame(collected[name], columns=["case", "replicate", *columns.split()])
-        for name, columns in TABLE_COLUMNS.items()
+        for name, columns in table_columns.items()
     }
     frames["run_processing"] = pd.DataFrame(processing)
     for name, frame in frames.items():
@@ -579,6 +610,7 @@ def summarize(batch, design, ancestry_reference_generation=None):
                 "single-link components can merge through one bridging genotype",
                 "QTL identity is a selected limited panel, not whole-genome reproductive isolation",
                 "persistence is consecutive unbranched reproductive descent or retained-plant identity; split/merge reset the counter",
+                "founder-panel replacement leaves cross-cohort genetic ancestry and persistence unassigned",
                 "retained_individuals counts plant persistence separately from recruited_genetic_contribution; persistence is not new mating or gene flow",
                 "thresholds and persistence are observation choices, not biological species criteria",
                 "actual mating weights offspring; saved opportunity pools weight eligible mothers equally",

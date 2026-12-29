@@ -2,11 +2,11 @@
 
 import numpy as np
 
+from evo_sim.models.plant_insect.biology.traits import scores as trait_scores
+
 
 def chemical_scores(V, A, c, weights):
-    from evo_sim.models.plant_insect.biology.traits import scores
-
-    return scores(V, A, c)
+    return trait_scores(V, A, c)
 
 
 def outside_choice_probabilities(scores, tau, outside):

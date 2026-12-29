@@ -22,12 +22,15 @@ from .feeding import (
 from .resources import vector
 
 
-def audit_snapshot_summaries(path, c, states, catalog, phenotype):
+def audit_snapshot_summaries(path, c, states, catalog, phenotype, disabled):
     """Snapshot exports and reference assays have no larval-stage assumptions."""
     summary = pd.read_csv(path / "genetic_summary.csv", float_precision="round_trip")
     summary_groups = summary.groupby(["generation", "kind", "species"], sort=False)
     haplotypes = pd.read_csv(path / "haplotype_summary.csv", float_precision="round_trip")
     mutations = pd.read_csv(path / "mutations.csv", float_precision="round_trip")
+    if disabled:
+        catalog = catalog[catalog.discarded_by_intervention.isna()]
+        mutations = mutations[mutations.discarded_by_intervention.isna()]
     hap_expected, expected_count = {}, 0
     with np.load(path / "phenotypes.npz") as exported:
         export_keys = set()
@@ -309,7 +312,25 @@ def audit_parents(
     return counts, pools, survived
 
 
-def check_population(path, c, states, loci, catalog, phenotype, spec):
+def reconstruct_founder_genotypes(c, kind, loci):
+    """Replay founder draws independently of the simulator and saved snapshots."""
+    taxon = int(kind == "insect")
+    sizes = c.insect_sizes if taxon else c.plant_sizes
+    labels = np.repeat(np.arange(len(sizes)), sizes)
+    genotypes = np.empty((len(labels), 2, len(loci)), dtype=int)
+    for s, size in enumerate(sizes):
+        founder_rng = np.random.default_rng(np.random.SeedSequence([c.seed, 140, 0, taxon, s]))
+        frequencies = c.genetics["founder_frequencies"][f"{'H' if taxon else 'P'}{s + 1}"]
+        for i, locus in enumerate(loci):
+            alleles = frequencies[locus["locus_id"]]
+            p = np.array([v["frequency"] for v in alleles])
+            genotypes[labels == s, :, i] = founder_rng.choice(
+                [v["allele_id"] for v in alleles], (size, 2), p=p / p.sum()
+            )
+    return labels, genotypes
+
+
+def check_population(path, c, states, loci, catalog, phenotype):
     """Reconstruct founders and validate every saved population/genotype snapshot."""
     rng = {
         (phase, k, s): np.random.default_rng(np.random.SeedSequence([c.seed, 130, phase, k, s]))
@@ -326,7 +347,9 @@ def check_population(path, c, states, loci, catalog, phenotype, spec):
         sizes = c.plant_sizes if k == 0 else c.insect_sizes
         ids, labels, g = (first[kind + x] for x in ("_ids", "_species", "_genotypes"))
         np.testing.assert_array_equal(ids, np.arange(sum(sizes)))
-        np.testing.assert_array_equal(labels, np.repeat(np.arange(len(sizes)), sizes))
+        expected_labels, expected_genotypes = reconstruct_founder_genotypes(c, kind, loci[kind])
+        np.testing.assert_array_equal(labels, expected_labels)
+        np.testing.assert_array_equal(g, expected_genotypes)
         given = c.spatial[f"initial_{kind}_cells"]
         initial_rng = np.random.default_rng(
             np.random.SeedSequence([c.seed, 150, 0 if k == 0 else 2])
@@ -341,17 +364,6 @@ def check_population(path, c, states, loci, catalog, phenotype, spec):
                 first["plant_resource"], vector(c.resource_capacity, labels, "P"), "founder stock"
             )
         np.testing.assert_array_equal(first[kind + "_cells"], expected_cells)
-        for s, size in enumerate(sizes):
-            founder_rng = np.random.default_rng(np.random.SeedSequence([c.seed, 140, 0, k, s]))
-            for l, locus in enumerate(loci[kind]):
-                freq = spec["founder_frequencies"][f"{'P' if k == 0 else 'H'}{s + 1}"][
-                    locus["locus_id"]
-                ]
-                p = np.array([v["frequency"] for v in freq])
-                expected = founder_rng.choice(
-                    [v["allele_id"] for v in freq], (size, 2), p=p / p.sum()
-                )
-                np.testing.assert_array_equal(g[labels == s, :, l], expected)
     for key, value in (
         ("insect_birth_host_id", -1),
         ("insect_birth_host_species", -1),

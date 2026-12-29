@@ -1,0 +1,63 @@
+extends: current
+simulation_metadata:
+  num_steps_per_episode: 5
+parameters:
+  seed: 20261102
+  max_individuals_safety: 5000
+  genetics:
+    mutation_enabled:
+      plant: false
+      insect: false
+batch:
+  replicates: 4
+  cases:
+    - name: E1
+      overrides:
+        genetic_feedback:
+          plant: 'on'
+          insect: 'on'
+          panel_source: founder_snapshot
+          protocol_id: E1
+          provenance: P0-3 frozen founder control
+    - name: E2
+      overrides:
+        genetic_feedback:
+          plant: 'on'
+          insect: 'off'
+          panel_source: founder_snapshot
+          protocol_id: E2
+          provenance: P0-3 frozen founder control
+    - name: E3
+      overrides:
+        genetic_feedback:
+          plant: 'off'
+          insect: 'on'
+          panel_source: founder_snapshot
+          protocol_id: E3
+          provenance: P0-3 frozen founder control
+    - name: E4
+      overrides:
+        genetic_feedback:
+          plant: 'off'
+          insect: 'off'
+          panel_source: founder_snapshot
+          protocol_id: E4
+          provenance: P0-3 frozen founder control
+    - name: E5
+      overrides:
+        insect_sizes: [0]
+        genetic_feedback:
+          plant: 'on'
+          insect: 'na'
+          panel_source: founder_snapshot
+          protocol_id: E5
+          provenance: P0-3 frozen founder control
+    - name: E6
+      overrides:
+        insect_sizes: [0]
+        genetic_feedback:
+          plant: 'off'
+          insect: 'na'
+          panel_source: founder_snapshot
+          protocol_id: E6
+          provenance: P0-3 frozen founder control
